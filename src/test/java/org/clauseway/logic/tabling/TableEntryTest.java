@@ -29,7 +29,7 @@ public class TableEntryTest {
 		Tabled<Object> relation = Tabling.define(args -> Goal.success());
 		return new TableEntry<>(
 				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))),
-				Condition.RING);
+				Condition.RING, condition -> condition.conjuncts().size());
 	}
 
 	private static Reified<?> answer(Object value) {

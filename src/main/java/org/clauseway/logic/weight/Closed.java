@@ -22,6 +22,7 @@ import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple2;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -147,6 +148,14 @@ final class Closed implements TablingMode {
 					+ rec.consumed.size() + " looping calls; star handles only linear systems");
 		}
 		return Tuple.of(answerTerm, Condition.ONE);
+	}
+
+	@Override
+	public List<Tuple2<Residues, Object>> pieces(Object cellValue) {
+		// presence: one delivery per region; the value lives in the graph
+		return ((Condition) cellValue).conjuncts()
+				.<Tuple2<Residues, Object>> map(region -> Tuple.of(region, cellValue))
+				.toJavaList();
 	}
 
 	@Override

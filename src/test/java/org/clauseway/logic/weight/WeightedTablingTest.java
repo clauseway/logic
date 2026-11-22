@@ -6,7 +6,9 @@ package org.clauseway.logic.weight;
 import static org.clauseway.logic.constraints.Constraints.unify;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
+import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.clauseway.functional.algebra.BoundedSemiring;
@@ -24,6 +26,9 @@ import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple1;
 import org.clauseway.functional.tuples.Tuple2;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.Test;
 
@@ -37,24 +42,63 @@ public class WeightedTablingTest {
 				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(Semirings.MIN_PLUS, 2L)));
 	}
 
-	@Test
-	public void boundedWeightedTablingRefusesConstrainedAnswers() {
-		// weighted answer values and answer residues were never designed
-		// together (an entailed-but-cheaper answer would silently lose its
-		// value on the overlap) - the combination refuses loudly
-		Tabled<Tuple1<Unifiable<Integer>>> constrained =
-				Tabling.define(args -> args.apply(x ->
-						FiniteDomain.dom(x, Ints.enumerated(1, 2, 3))
-								.and(Weights.factor(Semirings.MIN_PLUS, 1L))));
-		Unifiable<Integer> out = lvar();
-		BoundedSemiring<SemiringStore> product = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+	private static final BoundedSemiring<SemiringStore> COST = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
 
-		assertThatThrownBy(() ->
-				Weights.solveBounded(constrained.apply(Tuple.of(out)), out, product,
-								BreadthFirstScheduler::new)
-						.collect(Collectors.toList()))
-				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("constrained answers");
+	/** A region of x with the cost of proving it. */
+	private static Goal within(Unifiable<Integer> x, long cost, Integer... values) {
+		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(Semirings.MIN_PLUS, cost));
+	}
+
+	/** Every world's cost for each value of 1..3 the tabled goal admits, costs sorted. */
+	private static Map<Integer, List<Long>> costsByValue(Function<Unifiable<Integer>, Goal> tabled) {
+		Unifiable<Integer> out = lvar();
+		Goal labelled = tabled.apply(out)
+				.and(unify(out, lval(1)).or(unify(out, lval(2))).or(unify(out, lval(3))));
+		return Weights.solveBounded(labelled, out, COST, BreadthFirstScheduler::new)
+				.collect(Collectors.groupingBy(answer -> answer._1.get(), TreeMap::new,
+						Collectors.collectingAndThen(
+								Collectors.mapping(answer -> answer._2.get(Semirings.MIN_PLUS), Collectors.toList()),
+								costs -> costs.stream().sorted().collect(Collectors.toList()))));
+	}
+
+	@Test
+	public void aConstrainedAnswerCarriesItsValue() {
+		Tabled<Tuple1<Unifiable<Integer>>> constrained =
+				Tabling.define(args -> args.apply(x -> within(x, 4L, 1, 2, 3)));
+
+		assertThat(costsByValue(out -> constrained.apply(Tuple.of(out))))
+				.containsExactly(entry(1, asList(4L)), entry(2, asList(4L)), entry(3, asList(4L)));
+	}
+
+	@Test
+	public void aNarrowerCheaperRegionKeepsItsValueOnTheOverlap() {
+		// the case the refusal stood for: [2,3] at 1 lies inside [1,3] at 5
+		Tabled<Tuple1<Unifiable<Integer>>> constrained =
+				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
+
+		assertThat(costsByValue(out -> constrained.apply(Tuple.of(out))))
+				.containsExactly(entry(1, asList(5L)), entry(2, asList(1L, 5L)), entry(3, asList(1L, 5L)));
+	}
+
+	@Test
+	public void aNarrowerDearerRegionIsAbsorbed() {
+		Tabled<Tuple1<Unifiable<Integer>>> constrained =
+				Tabling.define(args -> args.apply(x -> within(x, 1L, 1, 2, 3).or(within(x, 5L, 2, 3))));
+
+		assertThat(costsByValue(out -> constrained.apply(Tuple.of(out))))
+				.containsExactly(entry(1, asList(1L)), entry(2, asList(1L)), entry(3, asList(1L)));
+	}
+
+	@Test
+	public void aBodyReadingAConstrainedAnswerMultipliesThatPiecesValue() {
+		Tabled<Tuple1<Unifiable<Integer>>> constrained =
+				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
+		Tabled<Tuple1<Unifiable<Integer>>> onward =
+				Tabling.define(args -> args.apply(x ->
+						constrained.apply(Tuple.of(x)).and(Weights.factor(Semirings.MIN_PLUS, 2L))));
+
+		assertThat(costsByValue(out -> onward.apply(Tuple.of(out))))
+				.containsExactly(entry(1, asList(7L)), entry(2, asList(3L, 7L)), entry(3, asList(3L, 7L)));
 	}
 
 	@Test

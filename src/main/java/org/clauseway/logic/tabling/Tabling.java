@@ -17,7 +17,6 @@ import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.goals.optimizer.Barrier;
-import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Call;
 import org.clauseway.logic.tabling.table.Reader;
@@ -355,15 +354,13 @@ public class Tabling {
 	 */
 	private static Fiber<Nothing> deliver(TableEntry<Object> entry, Reader reader,
 			Reified<?> term, Object value) {
-		if (value instanceof Condition) {
-			// a condition delivers per region: each conjunct is one branch,
-			// its residues restated onto that delivery's fresh vars; regions
-			// are disjuncts, so they fork like any other alternatives
-			return Fiber.fork(((Condition) value).conjuncts().toJavaStream()
-					.map(conjunct -> deliverAtom(entry, reader, term, conjunct, value))
-					.collect(Collectors.toList()));
-		}
-		return deliverAtom(entry, reader, term, Residues.TRUE, value);
+		// a value delivers per piece: each piece is one branch, its region
+		// restated onto that delivery's fresh vars and its own value
+		// absorbed; regions are disjuncts, so they fork like any other
+		// alternatives
+		return Fiber.fork(reader.getTable().pieces(value).stream()
+				.map(piece -> deliverAtom(entry, reader, term, piece._1, piece._2))
+				.collect(Collectors.toList()));
 	}
 
 	private static Fiber<Nothing> deliverAtom(TableEntry<Object> entry, Reader reader,

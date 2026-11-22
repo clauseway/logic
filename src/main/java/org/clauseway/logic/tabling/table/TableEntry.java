@@ -7,9 +7,9 @@ import org.clauseway.logic.solving.Call;
 import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.fibers.interpreter.Channel;
 import org.clauseway.logic.solving.JoinMap;
-import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.vavr.collection.Vector;
+import java.util.function.ToIntFunction;
 import lombok.Getter;
 
 /**
@@ -38,9 +38,13 @@ public class TableEntry<V> {
 
 	private final IdempotentSemiring<V> semiring;
 
-	public TableEntry(Call<?> call, IdempotentSemiring<V> semiring) {
+	/** How many deliveries a cell value makes — the mode's reading of its pieces. */
+	private final ToIntFunction<V> pieceCount;
+
+	public TableEntry(Call<?> call, IdempotentSemiring<V> semiring, ToIntFunction<V> pieceCount) {
 		this.call = call;
 		this.semiring = semiring;
+		this.pieceCount = pieceCount;
 		// consumers are frames awaiting the cell - growth and the seal wake
 		// them through the runtime; the call names the channel, so a strand
 		// refusal names the entry it starved at
@@ -76,13 +80,13 @@ public class TableEntry<V> {
 		return cell.read();
 	}
 
-	/** Deliverable atoms: a condition counts its regions, a weight counts one. */
+	/** Deliverable atoms: every answer term counts the pieces of its value. */
 	public int getAnswerCount() {
 		JoinMap<Reified<?>, V> answers = cell.read();
 		int count = 0;
 		for (Reified<?> term : answers.order) {
 			V value = answers.members.get(term).get();
-			count += value instanceof Condition ? ((Condition) value).conjuncts().size() : 1;
+			count += pieceCount.applyAsInt(value);
 		}
 		return count;
 	}

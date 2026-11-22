@@ -11,12 +11,12 @@ import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
 import org.clauseway.logic.tabling.TablingMode;
-import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.functional.tuples.Tuple2;
 import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -41,11 +41,6 @@ import java.util.function.Function;
  */
 public class Table implements Packaged {
 
-	/** The plain cell's ring: ground answers are 1, conditional answers sum regions. */
-	@SuppressWarnings("unchecked")
-	private static final BoundedSemiring<Object> CONDITIONS =
-			(BoundedSemiring<Object>) (BoundedSemiring<?>) Condition.RING;
-
 	/** Map from calls to their table entries */
 	private final ConcurrentHashMap<Call<?>, TableEntry<Object>> entries = new ConcurrentHashMap<>();
 
@@ -69,9 +64,9 @@ public class Table implements Packaged {
 		this.tablingForbidden = tablingForbidden;
 	}
 
-	/** Plain tabling: a conditions cell and no running value to thread. */
+	/** Plain tabling: regions present or absent, and no running value to thread. */
 	public static Table empty() {
-		return new Table(new Streaming(CONDITIONS, p -> Condition.ONE, (p, v) -> p, true), null);
+		return new Table(Streaming.plain(), null);
 	}
 
 	/**
@@ -83,7 +78,7 @@ public class Table implements Packaged {
 	public static Table weighted(BoundedSemiring<Object> semiring,
 			Function<Knowledge, Object> weightReader,
 			BiFunction<Knowledge, Object, Knowledge> weightWriter) {
-		return new Table(new Streaming(semiring, weightReader, weightWriter, false), null);
+		return new Table(new Streaming(semiring, weightReader, weightWriter), null);
 	}
 
 	/** A table running the given mode — the door for modes defined outside this package. */
@@ -98,7 +93,7 @@ public class Table implements Packaged {
 	 * call, so dropped weights fail loudly instead of silently miscomputing.
 	 */
 	public static Table refusingTabling(String reason) {
-		return new Table(new Streaming(CONDITIONS, p -> Condition.ONE, (p, v) -> p, true), reason);
+		return new Table(Streaming.plain(), reason);
 	}
 
 	/** Loud failure when a tabled call runs under a table that cannot support it. */
@@ -125,6 +120,10 @@ public class Table implements Packaged {
 		return mode.capture(entry, answerPkg, answerTerm, residues);
 	}
 
+	public List<Tuple2<Residues, Object>> pieces(Object cellValue) {
+		return mode.pieces(cellValue);
+	}
+
 	public Fiber<Nothing> caughtUp(TableEntry<Object> entry, Reader reader) {
 		return mode.caughtUp(entry, reader);
 	}
@@ -137,7 +136,8 @@ public class Table implements Packaged {
 	 */
 	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, mode.cellSemiring());
+			TableEntry<Object> entry = new TableEntry<>(c, mode.cellSemiring(),
+					value -> mode.pieces(value).size());
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;
