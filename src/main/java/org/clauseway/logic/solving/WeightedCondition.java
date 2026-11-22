@@ -69,8 +69,11 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 
 	/** ⊕: the union of pieces in normal form. Identity-preserving when absorbed. */
 	public WeightedCondition<W> or(WeightedCondition<W> other) {
-		WeightedCondition<W> result = normal(semiring, pieces.appendAll(other.pieces));
-		return result.equals(this) ? this : result;
+		WeightedCondition<W> result = this;
+		for (Tuple2<Residues, W> piece : other.pieces) {
+			result = result.orPiece(piece._1, piece._2);
+		}
+		return result;
 	}
 
 	/** ⊗: the cross product of region meets, values multiplied, in normal form. */
@@ -99,33 +102,57 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 		return or(other);
 	}
 
+	/** The pieces one at a time, each added to the normal form of those before it. */
 	private static <W> WeightedCondition<W> normal(BoundedSemiring<W> semiring, Vector<Tuple2<Residues, W>> raw) {
-		Vector<Tuple2<Residues, W>> regions = byRegion(semiring, raw);
+		WeightedCondition<W> result = new WeightedCondition<>(semiring, Vector.empty());
+		for (Tuple2<Residues, W> piece : raw) {
+			result = result.orPiece(piece._1, piece._2);
+		}
+		return result;
+	}
+
+	/**
+	 * One more piece into a value already in normal form. Only the new
+	 * piece and the pieces narrower than it can change: the rest neither
+	 * lie inside its region nor are covered by it.
+	 */
+	private WeightedCondition<W> orPiece(Residues region, W arriving) {
+		int at = pieces.indexWhere(piece -> same(piece._1, region));
+		// what a point of this region is worth before the arrival
+		W covered = at >= 0 ? pieces.get(at)._2 : sumOfSubsumers(pieces, region);
+		W value = semiring.plus(covered, arriving);
+		if (value.equals(covered)) {
+			return this;
+		}
+		Vector<Tuple2<Residues, W>> grown = at >= 0
+				? pieces.update(at, Tuple.of(pieces.get(at)._1, value))
+				: pieces.append(Tuple.of(region, value));
 		Vector<Tuple2<Residues, W>> kept = Vector.empty();
-		for (Tuple2<Residues, W> piece : regions) {
-			W sumOfSubsumers = regions.toJavaStream()
-					// regions are distinct here, so another entry is another region
-					.filter(wider -> wider != piece && piece._1.leq(wider._1))
-					.map(Tuple2::_2)
-					.reduce(semiring.zero(), semiring::plus);
-			W value = semiring.plus(sumOfSubsumers, piece._2);
-			if (!value.equals(sumOfSubsumers)) {
-				kept = kept.append(Tuple.of(piece._1, value));
+		for (Tuple2<Residues, W> piece : grown) {
+			if (!narrower(piece._1, region)) {
+				kept = kept.append(piece);
+				continue;
+			}
+			// a narrower piece lies inside the arrival's region, so it takes the arrival in
+			W inside = semiring.plus(piece._2, arriving);
+			if (!inside.equals(sumOfSubsumers(grown, piece._1))) {
+				kept = kept.append(Tuple.of(piece._1, inside));
 			}
 		}
 		return new WeightedCondition<>(semiring, kept);
 	}
 
-	/** One piece per region, in order of first arrival, its values summed. */
-	private static <W> Vector<Tuple2<Residues, W>> byRegion(BoundedSemiring<W> semiring, Vector<Tuple2<Residues, W>> raw) {
-		Vector<Tuple2<Residues, W>> regions = Vector.empty();
-		for (Tuple2<Residues, W> piece : raw) {
-			int at = regions.indexWhere(seen -> same(seen._1, piece._1));
-			regions = at < 0
-					? regions.append(piece)
-					: regions.update(at, Tuple.of(regions.get(at)._1, semiring.plus(regions.get(at)._2, piece._2)));
-		}
-		return regions;
+	/** The ⊕ of the values of every piece strictly wider than {@code region}. */
+	private W sumOfSubsumers(Vector<Tuple2<Residues, W>> among, Residues region) {
+		return among.toJavaStream()
+				.filter(wider -> narrower(region, wider._1))
+				.map(Tuple2::_2)
+				.reduce(semiring.zero(), semiring::plus);
+	}
+
+	/** Strictly inside: contained, and not the same region. */
+	private static boolean narrower(Residues inner, Residues outer) {
+		return inner.leq(outer) && !outer.leq(inner);
 	}
 
 	private static boolean same(Residues a, Residues b) {
