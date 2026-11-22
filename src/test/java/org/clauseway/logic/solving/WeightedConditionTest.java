@@ -32,6 +32,7 @@ public class WeightedConditionTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
 	public void aPieceIsARegionWithItsValue() {
 		assertThat(piece(NARROW, 300L).pieces()).containsExactly(Tuple.of(NARROW, 300L));
 	}
@@ -63,6 +64,7 @@ public class WeightedConditionTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
 	public void aNarrowerPieceThatIsBetterStays() {
 		// cheaper inside [3,6], dearer over the rest of [0,10]: both are knowledge
 		assertThat(piece(WIDE, 300L).or(piece(NARROW, 250L)).pieces())
@@ -82,6 +84,7 @@ public class WeightedConditionTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
 	public void piecesKeepArrivalOrder() {
 		assertThat(piece(NARROW, 300L).or(piece(APART, 250L)).pieces())
 				.containsExactly(Tuple.of(NARROW, 300L), Tuple.of(APART, 250L));
@@ -102,6 +105,7 @@ public class WeightedConditionTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
 	public void aNarrowerPieceCarriesTheValueOfThePiecesAroundIt() {
 		// inside [3,6] both costs are on offer: (1,5) from the piece, (5,1) from around it
 		WeightedCondition<Tuple2<Long, Long>> grown = pair(NARROW, 1L, 5L).or(pair(WIDE, 5L, 1L));

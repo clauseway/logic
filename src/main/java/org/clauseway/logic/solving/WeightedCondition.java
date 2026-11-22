@@ -35,41 +35,41 @@ import org.clauseway.vavr.collection.Vector;
  */
 public final class WeightedCondition<W> implements Semilattice<WeightedCondition<W>> {
 
-	private final BoundedSemiring<W> values;
+	private final BoundedSemiring<W> semiring;
 	/** Pieces in arrival order — iteration and delivery read here. */
 	private final Vector<Tuple2<Residues, W>> pieces;
 	/** The same pieces as knowledge — equality reads here. */
 	private final HashMap<Residues, W> members;
 
-	private WeightedCondition(BoundedSemiring<W> values, Vector<Tuple2<Residues, W>> pieces) {
-		this.values = values;
+	private WeightedCondition(BoundedSemiring<W> semiring, Vector<Tuple2<Residues, W>> pieces) {
+		this.semiring = semiring;
 		this.pieces = pieces;
 		this.members = HashMap.ofEntries(pieces);
 	}
 
 	/** FALSE — no piece; the answer is absent. */
-	public static <W> WeightedCondition<W> zero(BoundedSemiring<W> values) {
-		return new WeightedCondition<>(values, Vector.empty());
+	public static <W> WeightedCondition<W> zero(BoundedSemiring<W> semiring) {
+		return new WeightedCondition<>(semiring, Vector.empty());
 	}
 
 	/** TRUE at the best value — a ground answer nothing can improve, the absorbing top. */
-	public static <W> WeightedCondition<W> one(BoundedSemiring<W> values) {
-		return of(values, Residues.TRUE, values.one());
+	public static <W> WeightedCondition<W> one(BoundedSemiring<W> semiring) {
+		return of(semiring, Residues.TRUE, semiring.one());
 	}
 
 	/** One derivation: its region and its value. A value of 0 is no piece. */
-	public static <W> WeightedCondition<W> of(BoundedSemiring<W> values, Residues region, W value) {
-		return normal(values, Vector.of(Tuple.of(region, value)));
+	public static <W> WeightedCondition<W> of(BoundedSemiring<W> semiring, Residues region, W value) {
+		return normal(semiring, Vector.of(Tuple.of(region, value)));
 	}
 
-	/** The semiring of weighted conditions over {@code values}; bounded because {@code values} is. */
-	public static <W> BoundedSemiring<WeightedCondition<W>> ring(BoundedSemiring<W> values) {
-		return new Ring<>(values);
+	/** The semiring of weighted conditions over {@code semiring}; bounded because {@code semiring} is. */
+	public static <W> BoundedSemiring<WeightedCondition<W>> ring(BoundedSemiring<W> semiring) {
+		return new Ring<>(semiring);
 	}
 
 	/** ⊕: the union of pieces in normal form. Identity-preserving when absorbed. */
 	public WeightedCondition<W> or(WeightedCondition<W> other) {
-		WeightedCondition<W> result = normal(values, pieces.appendAll(other.pieces));
+		WeightedCondition<W> result = normal(semiring, pieces.appendAll(other.pieces));
 		return result.equals(this) ? this : result;
 	}
 
@@ -78,16 +78,16 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 		Vector<Tuple2<Residues, W>> product = Vector.empty();
 		for (Tuple2<Residues, W> a : pieces) {
 			for (Tuple2<Residues, W> b : other.pieces) {
-				product = product.append(Tuple.of(a._1.meet(b._1), values.times(a._2, b._2)));
+				product = product.append(Tuple.of(a._1.meet(b._1), semiring.times(a._2, b._2)));
 			}
 		}
-		return normal(values, product);
+		return normal(semiring, product);
 	}
 
 	/** The value hit the top: no future ⊕ can move it — final on arrival. */
 	public boolean isOne() {
 		return pieces.size() == 1 && pieces.get(0)._1.isTrue()
-				&& pieces.get(0)._2.equals(values.one());
+				&& pieces.get(0)._2.equals(semiring.one());
 	}
 
 	public Vector<Tuple2<Residues, W>> pieces() {
@@ -99,32 +99,31 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 		return or(other);
 	}
 
-	private static <W> WeightedCondition<W> normal(BoundedSemiring<W> values, Vector<Tuple2<Residues, W>> raw) {
-		Vector<Tuple2<Residues, W>> regions = byRegion(values, raw);
+	private static <W> WeightedCondition<W> normal(BoundedSemiring<W> semiring, Vector<Tuple2<Residues, W>> raw) {
+		Vector<Tuple2<Residues, W>> regions = byRegion(semiring, raw);
 		Vector<Tuple2<Residues, W>> kept = Vector.empty();
 		for (Tuple2<Residues, W> piece : regions) {
-			W around = values.zero();
-			for (Tuple2<Residues, W> wider : regions) {
-				if (wider != piece && piece._1.leq(wider._1)) {
-					around = values.plus(around, wider._2);
-				}
-			}
-			W value = values.plus(around, piece._2);
-			if (!value.equals(around)) {
+			W sumOfSubsumers = regions.toJavaStream()
+					// regions are distinct here, so another entry is another region
+					.filter(wider -> wider != piece && piece._1.leq(wider._1))
+					.map(Tuple2::_2)
+					.reduce(semiring.zero(), semiring::plus);
+			W value = semiring.plus(sumOfSubsumers, piece._2);
+			if (!value.equals(sumOfSubsumers)) {
 				kept = kept.append(Tuple.of(piece._1, value));
 			}
 		}
-		return new WeightedCondition<>(values, kept);
+		return new WeightedCondition<>(semiring, kept);
 	}
 
 	/** One piece per region, in order of first arrival, its values summed. */
-	private static <W> Vector<Tuple2<Residues, W>> byRegion(BoundedSemiring<W> values, Vector<Tuple2<Residues, W>> raw) {
+	private static <W> Vector<Tuple2<Residues, W>> byRegion(BoundedSemiring<W> semiring, Vector<Tuple2<Residues, W>> raw) {
 		Vector<Tuple2<Residues, W>> regions = Vector.empty();
 		for (Tuple2<Residues, W> piece : raw) {
 			int at = regions.indexWhere(seen -> same(seen._1, piece._1));
 			regions = at < 0
 					? regions.append(piece)
-					: regions.update(at, Tuple.of(regions.get(at)._1, values.plus(regions.get(at)._2, piece._2)));
+					: regions.update(at, Tuple.of(regions.get(at)._1, semiring.plus(regions.get(at)._2, piece._2)));
 		}
 		return regions;
 	}
@@ -136,20 +135,20 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 	/** The weighted constraint ring; star is degenerate through {@link BoundedSemiring}. */
 	private static final class Ring<W> implements BoundedSemiring<WeightedCondition<W>> {
 
-		private final BoundedSemiring<W> values;
+		private final BoundedSemiring<W> semiring;
 
-		private Ring(BoundedSemiring<W> values) {
-			this.values = values;
+		private Ring(BoundedSemiring<W> semiring) {
+			this.semiring = semiring;
 		}
 
 		@Override
 		public WeightedCondition<W> zero() {
-			return WeightedCondition.zero(values);
+			return WeightedCondition.zero(semiring);
 		}
 
 		@Override
 		public WeightedCondition<W> one() {
-			return WeightedCondition.one(values);
+			return WeightedCondition.one(semiring);
 		}
 
 		@Override
