@@ -12,7 +12,9 @@ import org.junit.Test;
 
 public class ConditionValuesTest {
 
-	private static final BoundedSemiring<SemiringStore> COST = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+	private static final Measure<Long> COST = Measure.of(ConditionValuesTest.class, "cost", Semirings.MIN_PLUS);
+
+	private static final BoundedSemiring<Measures> COSTS = Measures.boundedProduct(COST);
 
 	private static final Residues WIDE = Span.factor(0L, 10L);
 	private static final Residues NARROW = Span.factor(3L, 6L);
@@ -20,12 +22,12 @@ public class ConditionValuesTest {
 	private static final Residues LEFT = Span.factor(0L, 6L);
 	private static final Residues RIGHT = Span.factor(3L, 10L);
 
-	private static SemiringStore cost(long cost) {
-		return COST.one().with(Semirings.MIN_PLUS, cost);
+	private static Measures cost(long cost) {
+		return COSTS.one().with(COST, cost);
 	}
 
 	private static Condition piece(Residues region, long cost) {
-		return Condition.of(COST, region, cost(cost));
+		return Condition.of(COSTS, region, cost(cost));
 	}
 
 	private static Condition pair(Residues region, long first, long second) {
@@ -40,7 +42,7 @@ public class ConditionValuesTest {
 
 	@Test
 	public void theTrueRegionAtValueOneIsOne() {
-		assertThat(piece(Residues.TRUE, 0L)).isEqualTo(Condition.one(COST));
+		assertThat(piece(Residues.TRUE, 0L)).isEqualTo(Condition.one(COSTS));
 		assertThat(piece(Residues.TRUE, 0L).isOne()).isTrue();
 		assertThat(piece(Residues.TRUE, 300L).isOne()).isFalse();
 		assertThat(piece(NARROW, 0L).isOne()).isFalse();
@@ -48,7 +50,7 @@ public class ConditionValuesTest {
 
 	@Test
 	public void aPieceAtValueZeroIsAbsent() {
-		assertThat(Condition.of(COST, NARROW, COST.zero())).isEqualTo(Condition.zero(COST));
+		assertThat(Condition.of(COSTS, NARROW, COSTS.zero())).isEqualTo(Condition.zero(COSTS));
 	}
 
 	@Test
@@ -99,7 +101,7 @@ public class ConditionValuesTest {
 
 	@Test
 	public void oneAbsorbsEverything() {
-		Condition one = Condition.one(COST);
+		Condition one = Condition.one(COSTS);
 
 		assertThat(piece(NARROW, 300L).or(piece(APART, 250L)).or(one)).isEqualTo(one);
 		assertThat(one.or(piece(NARROW, 300L))).isSameAs(one);
@@ -133,8 +135,8 @@ public class ConditionValuesTest {
 
 	@Test
 	public void oneIsTheProductIdentityAndZeroAnnihilates() {
-		Condition one = Condition.one(COST);
-		Condition zero = Condition.zero(COST);
+		Condition one = Condition.one(COSTS);
+		Condition zero = Condition.zero(COSTS);
 
 		assertThat(piece(NARROW, 300L).and(one)).isEqualTo(piece(NARROW, 300L));
 		assertThat(one.and(piece(NARROW, 300L))).isEqualTo(piece(NARROW, 300L));

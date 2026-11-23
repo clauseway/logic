@@ -141,21 +141,21 @@ public final class Query {
 
 	/**
 	 * The ring slot: weighs the solve under {@code ring} — plants the ring's
-	 * {@code one()} as the running {@link SemiringStore} and COMPUTES the
+	 * {@code one()} as the running {@link Measures} and COMPUTES the
 	 * table slot from the ring. A plain semiring cannot thread weights
 	 * through tabled calls, so its table refuses tabling; see the bounded
 	 * overload for the rings tabling can carry.
 	 */
-	public Query weighted(Semiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
+	public Query weighted(Semiring<Measures> ring) {
+		return weighted(Measures.table(ring), ring.one());
 	}
 
 	/** {@link #weighted(Semiring)} with streaming tabling: cells fold by the bounded ring. */
-	public Query weighted(BoundedSemiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
+	public Query weighted(BoundedSemiring<Measures> ring) {
+		return weighted(Measures.table(ring), ring.one());
 	}
 
-	private Query weighted(Table ringTable, SemiringStore one) {
+	private Query weighted(Table ringTable, Measures one) {
 		return withRingTable(ringTable).slotted(one, "weighted()");
 	}
 

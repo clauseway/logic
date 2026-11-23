@@ -3,7 +3,8 @@ package org.clauseway.logic.weight;
 // ABOUTME: The weighted-inference front door: factor injects a per-choice weight
 // ABOUTME: (⊗ into the running store), solve ⊕-folds the per-answer stores to a total.
 
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measure;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.Nothing;
@@ -28,15 +29,17 @@ import lombok.NoArgsConstructor;
 public final class Weights {
 
 	/**
-	 * Succeeds once, multiplying {@code weight} into {@code ring}'s running value
-	 * in the ambient {@link SemiringStore}. ⊗ = along a derivation; because the
-	 * package is immutable, branches carry independent weights. Inert when no
-	 * store rides the package (weighing off), like a tracer-less named goal.
+	 * Succeeds once, multiplying {@code weight} into {@code measure}'s running
+	 * value in the ambient {@link Measures}. ⊗ = along a derivation; because the
+	 * package is immutable, branches carry independent weights. Inert when the
+	 * query computes no value for the measure: a rule states what it knows,
+	 * the query decides what to compute.
 	 */
-	public static <S> Goal factor(Semiring<S> ring, S weight) {
+	public static <S> Goal factor(Measure<S> measure, S weight) {
 		return Bounded.of(1, Goal.goal(s -> Cont.just(
-						s.updateStore(SemiringStore.class,
-								store -> store.with(ring, ring.times(store.get(ring), weight)))))
+						s.updateStore(Measures.class, measures -> measures.holds(measure)
+								? measures.with(measure, measure.getRing().times(measures.get(measure), weight))
+								: measures)))
 				.named("factor"));
 	}
 
@@ -47,10 +50,10 @@ public final class Weights {
 	 * {@link #factor} only ever updates an existing entry. Eager, like counting:
 	 * a weighted total is unknown until the search completes.
 	 */
-	public static SemiringStore solve(Goal goal, Semiring<SemiringStore> product,
+	public static Measures solve(Goal goal, Semiring<Measures> product,
 			Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
 		try (Stream<Knowledge> worlds = Query.of(goal).weighted(product).on(factory).stream()) {
-			return worlds.map(w -> w.getStore(SemiringStore.class))
+			return worlds.map(w -> w.getStore(Measures.class))
 					.reduce(product.zero(), product::plus);
 		}
 	}
@@ -60,8 +63,8 @@ public final class Weights {
 	 * fold in {@link #solve} discards. Lets a caller ask which branch is
 	 * cheapest, not just the folded extremum.
 	 */
-	public static <T> Stream<Tuple2<Reified<T>, SemiringStore>> solveEach(Goal goal, Unifiable<T> out,
-			Semiring<SemiringStore> product, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
+	public static <T> Stream<Tuple2<Reified<T>, Measures>> solveEach(Goal goal, Unifiable<T> out,
+			Semiring<Measures> product, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
 		return each(Query.of(goal).weighted(product).on(factory), out);
 	}
 
@@ -74,16 +77,16 @@ public final class Weights {
 	 * per-answer solve for those. Naming the capability at the call site keeps the choice of strategy
 	 * explicit. With no tabled goal the weighted table simply sits unused.
 	 */
-	public static <T> Stream<Tuple2<Reified<T>, SemiringStore>> solveBounded(Goal goal, Unifiable<T> out,
-			BoundedSemiring<SemiringStore> product, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
+	public static <T> Stream<Tuple2<Reified<T>, Measures>> solveBounded(Goal goal, Unifiable<T> out,
+			BoundedSemiring<Measures> product, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
 		return each(Query.of(goal).weighted(product).on(factory), out);
 	}
 
 	/** The per-answer pairing: reify {@code out} in-fiber, ride the world's store along. */
-	private static <T> Stream<Tuple2<Reified<T>, SemiringStore>> each(Query query, Unifiable<T> out) {
+	private static <T> Stream<Tuple2<Reified<T>, Measures>> each(Query query, Unifiable<T> out) {
 		return Query.harvest(query.run()
 						.flatMap(s -> Constraints.reify(s, out)
-								.map(answer -> Tuple.of(answer, s.getStore(SemiringStore.class)))),
+								.map(answer -> Tuple.of(answer, s.getStore(Measures.class)))),
 				query.factory());
 	}
 }

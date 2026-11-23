@@ -10,7 +10,7 @@ import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Condition;
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
@@ -54,16 +54,16 @@ public class Table implements Packaged {
 			new ConcurrentHashMap<>();
 
 	/** The weight ring: the value a derivation carries and a piece holds. */
-	private final BoundedSemiring<SemiringStore> semiring;
-	private final Function<Knowledge, SemiringStore> weightReader;
-	private final BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter;
+	private final BoundedSemiring<Measures> semiring;
+	private final Function<Knowledge, Measures> weightReader;
+	private final BiFunction<Knowledge, Measures, Knowledge> weightWriter;
 
 	/** Why tabling is refused under this table, or null when it is allowed. */
 	private final String tablingForbidden;
 
-	private Table(BoundedSemiring<SemiringStore> semiring,
-			Function<Knowledge, SemiringStore> weightReader,
-			BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter,
+	private Table(BoundedSemiring<Measures> semiring,
+			Function<Knowledge, Measures> weightReader,
+			BiFunction<Knowledge, Measures, Knowledge> weightWriter,
 			String tablingForbidden) {
 		this.semiring = semiring;
 		this.weightReader = weightReader;
@@ -77,8 +77,8 @@ public class Table implements Packaged {
 	}
 
 	private static Table plain(String tablingForbidden) {
-		SemiringStore present = SemiringStore.PRESENCE.one();
-		return new Table(SemiringStore.PRESENCE, p -> present, (p, v) -> p, tablingForbidden);
+		Measures present = Measures.PRESENCE.one();
+		return new Table(Measures.PRESENCE, p -> present, (p, v) -> p, tablingForbidden);
 	}
 
 	/**
@@ -87,9 +87,9 @@ public class Table implements Packaged {
 	 * Bounded is streaming's termination guarantee ({@code a* = 1}); tabling
 	 * carries no ring that is not.
 	 */
-	public static Table weighted(BoundedSemiring<SemiringStore> semiring,
-			Function<Knowledge, SemiringStore> weightReader,
-			BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter) {
+	public static Table weighted(BoundedSemiring<Measures> semiring,
+			Function<Knowledge, Measures> weightReader,
+			BiFunction<Knowledge, Measures, Knowledge> weightWriter) {
 		return new Table(semiring, weightReader, weightWriter, null);
 	}
 
@@ -128,7 +128,7 @@ public class Table implements Packaged {
 	 * piece's region was imposed by the delivery's restate, and its value
 	 * is multiplied into the running value here.
 	 */
-	public Knowledge absorb(Knowledge unifiedPkg, SemiringStore pieceValue) {
+	public Knowledge absorb(Knowledge unifiedPkg, Measures pieceValue) {
 		return weightWriter.apply(unifiedPkg, semiring.times(weightReader.apply(unifiedPkg), pieceValue));
 	}
 

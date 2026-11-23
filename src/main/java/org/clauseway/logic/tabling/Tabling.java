@@ -20,7 +20,7 @@ import org.clauseway.logic.goals.optimizer.Barrier;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Call;
 import org.clauseway.logic.solving.Condition;
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.table.Reader;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.logic.tabling.table.TableEntry;
@@ -363,7 +363,7 @@ public class Tabling {
 	}
 
 	private static Fiber<Nothing> deliverAtom(Reader reader, Reified<?> term, Residues residues,
-			SemiringStore pieceValue) {
+			Measures pieceValue) {
 		Fiber.Fn<Knowledge, Nothing> k = reader.getContinuation();
 		return Residues.restate(term, residues, reader.getArgsTerm())
 				.apply(reader.getPkg())

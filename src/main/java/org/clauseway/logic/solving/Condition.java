@@ -15,7 +15,7 @@ import org.clauseway.vavr.collection.Vector;
 /**
  * What an entry has PROVEN about a term, and how good each proof is: a set
  * of PIECES, each a {@link Residues} region — one derivation's conjunct —
- * with a {@link SemiringStore} of a bounded product. A point of the term's
+ * with a {@link Measures} of a bounded product. A point of the term's
  * space is worth the ⊕ of the values of every piece whose region holds it.
  *
  * <p>The NORMAL FORM makes that reading the value's identity:
@@ -32,7 +32,7 @@ import org.clauseway.vavr.collection.Vector;
  * bounded: a value that reached 1 can never move, which is why ground
  * answers stream and conditional answers wait for their seal.
  *
- * <p>Over {@link SemiringStore#PRESENCE} every piece holds the same value,
+ * <p>Over {@link Measures#PRESENCE} every piece holds the same value,
  * and the normal form is ABSORPTION ({@code a ∨ (a ∧ b) = a}): a dominated
  * conjunct contributes nothing and drops, a dominating newcomer evicts
  * what it covers. {@link #ONE}, {@link #ZERO}, {@link #RING} and
@@ -46,34 +46,34 @@ import org.clauseway.vavr.collection.Vector;
 public final class Condition implements Semilattice<Condition> {
 
 	/** TRUE — the single empty conjunct, a ground answer, the absorbing top. */
-	public static final Condition ONE = new Condition(SemiringStore.PRESENCE,
-			Vector.of(Tuple.of(Residues.TRUE, SemiringStore.PRESENCE.one())));
+	public static final Condition ONE = new Condition(Measures.PRESENCE,
+			Vector.of(Tuple.of(Residues.TRUE, Measures.PRESENCE.one())));
 
 	/** FALSE — no region proven; the answer is absent. */
-	public static final Condition ZERO = new Condition(SemiringStore.PRESENCE, Vector.empty());
+	public static final Condition ZERO = new Condition(Measures.PRESENCE, Vector.empty());
 
 	/** The constraint semiring over presence; bounded because 1 ⊕ a = 1 is absorption itself. */
-	public static final BoundedSemiring<Condition> RING = new Ring(SemiringStore.PRESENCE);
+	public static final BoundedSemiring<Condition> RING = new Ring(Measures.PRESENCE);
 
-	private final BoundedSemiring<SemiringStore> semiring;
+	private final BoundedSemiring<Measures> semiring;
 	/** Pieces in arrival order — iteration and delivery read here. */
-	private final Vector<Tuple2<Residues, SemiringStore>> pieces;
+	private final Vector<Tuple2<Residues, Measures>> pieces;
 	/** The same pieces as knowledge — equality reads here. */
-	private final HashMap<Residues, SemiringStore> members;
+	private final HashMap<Residues, Measures> members;
 
-	private Condition(BoundedSemiring<SemiringStore> semiring, Vector<Tuple2<Residues, SemiringStore>> pieces) {
+	private Condition(BoundedSemiring<Measures> semiring, Vector<Tuple2<Residues, Measures>> pieces) {
 		this.semiring = semiring;
 		this.pieces = pieces;
 		this.members = HashMap.ofEntries(pieces);
 	}
 
 	/** FALSE over {@code semiring} — no piece; the answer is absent. */
-	public static Condition zero(BoundedSemiring<SemiringStore> semiring) {
+	public static Condition zero(BoundedSemiring<Measures> semiring) {
 		return new Condition(semiring, Vector.empty());
 	}
 
 	/** TRUE at {@code semiring}'s best value — the absorbing top. */
-	public static Condition one(BoundedSemiring<SemiringStore> semiring) {
+	public static Condition one(BoundedSemiring<Measures> semiring) {
 		return of(semiring, Residues.TRUE, semiring.one());
 	}
 
@@ -82,23 +82,23 @@ public final class Condition implements Semilattice<Condition> {
 		if (residues.isTrue()) {
 			return ONE;
 		}
-		return of(SemiringStore.PRESENCE, residues, SemiringStore.PRESENCE.one());
+		return of(Measures.PRESENCE, residues, Measures.PRESENCE.one());
 	}
 
 	/** One derivation: its region and its value. A value of 0 is no piece. */
-	public static Condition of(BoundedSemiring<SemiringStore> semiring, Residues region, SemiringStore value) {
+	public static Condition of(BoundedSemiring<Measures> semiring, Residues region, Measures value) {
 		return zero(semiring).orPiece(region, value);
 	}
 
 	/** The semiring of conditions over {@code semiring}; bounded because {@code semiring} is. */
-	public static BoundedSemiring<Condition> ring(BoundedSemiring<SemiringStore> semiring) {
+	public static BoundedSemiring<Condition> ring(BoundedSemiring<Measures> semiring) {
 		return new Ring(semiring);
 	}
 
 	/** ⊕: the union of pieces in normal form. Identity-preserving when absorbed. */
 	public Condition or(Condition other) {
 		Condition result = this;
-		for (Tuple2<Residues, SemiringStore> piece : other.pieces) {
+		for (Tuple2<Residues, Measures> piece : other.pieces) {
 			result = result.orPiece(piece._1, piece._2);
 		}
 		return result;
@@ -107,8 +107,8 @@ public final class Condition implements Semilattice<Condition> {
 	/** ⊗: the cross product of region meets, values multiplied, in normal form. */
 	public Condition and(Condition other) {
 		Condition result = zero(semiring);
-		for (Tuple2<Residues, SemiringStore> a : pieces) {
-			for (Tuple2<Residues, SemiringStore> b : other.pieces) {
+		for (Tuple2<Residues, Measures> a : pieces) {
+			for (Tuple2<Residues, Measures> b : other.pieces) {
 				result = result.orPiece(a._1.meet(b._1), semiring.times(a._2, b._2));
 			}
 		}
@@ -122,7 +122,7 @@ public final class Condition implements Semilattice<Condition> {
 	}
 
 	/** The regions with their values, in arrival order. */
-	public Vector<Tuple2<Residues, SemiringStore>> pieces() {
+	public Vector<Tuple2<Residues, Measures>> pieces() {
 		return pieces;
 	}
 
@@ -150,22 +150,22 @@ public final class Condition implements Semilattice<Condition> {
 	 * piece and the pieces narrower than it can change: the rest neither
 	 * lie inside its region nor are covered by it.
 	 */
-	private Condition orPiece(Residues region, SemiringStore arriving) {
+	private Condition orPiece(Residues region, Measures arriving) {
 		int at = pieces.indexWhere(piece -> same(piece._1, region));
 		// what a point of this region is worth before the arrival
-		SemiringStore covered = at >= 0 ? pieces.get(at)._2 : sumOfSubsumers(pieces, region);
-		SemiringStore value = semiring.plus(covered, arriving);
+		Measures covered = at >= 0 ? pieces.get(at)._2 : sumOfSubsumers(pieces, region);
+		Measures value = semiring.plus(covered, arriving);
 		if (value.equals(covered)) {
 			return this;
 		}
-		Vector<Tuple2<Residues, SemiringStore>> grown = at >= 0
+		Vector<Tuple2<Residues, Measures>> grown = at >= 0
 				? pieces.update(at, Tuple.of(pieces.get(at)._1, value))
 				: pieces.append(Tuple.of(region, value));
-		Vector<Tuple2<Residues, SemiringStore>> kept = Vector.empty();
-		for (Tuple2<Residues, SemiringStore> piece : grown) {
+		Vector<Tuple2<Residues, Measures>> kept = Vector.empty();
+		for (Tuple2<Residues, Measures> piece : grown) {
 			if (narrower(piece._1, region)) {
 				// a narrower piece lies inside the arrival's region, so it takes the arrival in
-				SemiringStore inside = semiring.plus(piece._2, arriving);
+				Measures inside = semiring.plus(piece._2, arriving);
 				if (!inside.equals(sumOfSubsumers(grown, piece._1))) {
 					kept = kept.append(Tuple.of(piece._1, inside));
 				}
@@ -177,7 +177,7 @@ public final class Condition implements Semilattice<Condition> {
 	}
 
 	/** The ⊕ of the values of every piece strictly wider than {@code region}. */
-	private SemiringStore sumOfSubsumers(Vector<Tuple2<Residues, SemiringStore>> candidates, Residues region) {
+	private Measures sumOfSubsumers(Vector<Tuple2<Residues, Measures>> candidates, Residues region) {
 		return candidates.toJavaStream()
 				.filter(candidate -> narrower(region, candidate._1))
 				.map(Tuple2::_2)
@@ -199,8 +199,8 @@ public final class Condition implements Semilattice<Condition> {
 		private final Condition zero;
 		private final Condition one;
 
-		private Ring(BoundedSemiring<SemiringStore> semiring) {
-			boolean presence = semiring == SemiringStore.PRESENCE;
+		private Ring(BoundedSemiring<Measures> semiring) {
+			boolean presence = semiring == Measures.PRESENCE;
 			this.zero = presence ? ZERO : Condition.zero(semiring);
 			this.one = presence ? ONE : Condition.one(semiring);
 		}
@@ -245,7 +245,7 @@ public final class Condition implements Semilattice<Condition> {
 	/** Regions as their sorted atoms; a piece states its value when the product computes one. */
 	@Override
 	public String toString() {
-		if (semiring == SemiringStore.PRESENCE) {
+		if (semiring == Measures.PRESENCE) {
 			return isOne() ? "1" : pieces.isEmpty() ? "0" : pieces.map(piece -> atoms(piece._1)).mkString(" ∨ ");
 		}
 		return pieces.isEmpty() ? "0" : pieces

@@ -23,6 +23,8 @@ import org.clauseway.functional.algebra.CheckedBy;
 @LawsFor(Condition.class)
 public class ConditionLawsTest {
 
+	private static final Measure<Long> COST = Measure.of(ConditionLawsTest.class, "cost", Semirings.MIN_PLUS);
+
 	@AfterClass
 	public static void lawClaimsExercised() {
 		LawChecker.of(CheckedBy.class).verifyClaimsExercised(ConditionLawsTest.class);
@@ -38,10 +40,10 @@ public class ConditionLawsTest {
 				Condition.of(Span.factor(3L, 6L)).or(Condition.of(Span.factor(20L, 30L))));
 	}
 
-	private static final BoundedSemiring<SemiringStore> COST = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+	private static final BoundedSemiring<Measures> COSTS = Measures.boundedProduct(COST);
 
 	private static Condition piece(long lo, long hi, long cost) {
-		return Condition.of(COST, Span.factor(lo, hi), COST.one().with(Semirings.MIN_PLUS, cost));
+		return Condition.of(COSTS, Span.factor(lo, hi), COSTS.one().with(COST, cost));
 	}
 
 	private static Condition pair(long lo, long hi, long first, long second) {
@@ -50,9 +52,9 @@ public class ConditionLawsTest {
 
 	private static List<Condition> costs() {
 		return Arrays.asList(
-				Condition.zero(COST),
-				Condition.one(COST),
-				Condition.of(COST, Residues.TRUE, COST.one().with(Semirings.MIN_PLUS, 4L)),
+				Condition.zero(COSTS),
+				Condition.one(COSTS),
+				Condition.of(COSTS, Residues.TRUE, COSTS.one().with(COST, 4L)),
 				piece(0L, 10L, 3L),
 				piece(0L, 10L, 0L),
 				piece(3L, 6L, 1L),
@@ -92,7 +94,7 @@ public class ConditionLawsTest {
 
 	@Test
 	public void theRingOverATotalOrderIsBounded() {
-		check(Condition.ring(COST), costs());
+		check(Condition.ring(COSTS), costs());
 	}
 
 	@Test

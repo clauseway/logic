@@ -13,7 +13,7 @@ import org.clauseway.functional.fibers.AwaitResult;
 import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.solving.Condition;
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.solving.Call;
 import org.clauseway.logic.tabling.table.TableEntry;
 import org.clauseway.logic.unification.terms.Any;
@@ -30,7 +30,7 @@ public class TableEntryTest {
 		Tabled<Object> relation = Tabling.define(args -> Goal.success());
 		return new TableEntry(
 				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))),
-				SemiringStore.PRESENCE);
+				Measures.PRESENCE);
 	}
 
 	private static Reified<?> answer(Object value) {

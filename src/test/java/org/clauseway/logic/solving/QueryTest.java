@@ -27,13 +27,16 @@ import org.clauseway.logic.goals.optimizer.Optimizer;
 import org.clauseway.logic.goals.optimizer.OptimizerStore;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.tabling.table.Table;
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.junit.Test;
 
 public class QueryTest {
+
+	private static final Measure<Long> COST = Measure.of(QueryTest.class, "cost", Semirings.MIN_PLUS);
+	private static final Measure<Long> COUNT = Measure.of(QueryTest.class, "count", Semirings.COUNTING);
 
 	@Test
 	public void theRootCarriesATableByDefault() {
@@ -94,9 +97,9 @@ public class QueryTest {
 
 	@Test
 	public void weightedSeedsTheRingAndItsTable() {
-		Semiring<SemiringStore> counting = SemiringStore.product(Semirings.COUNTING);
+		Semiring<Measures> counting = Measures.product(COUNT);
 		Knowledge root = Query.of(Goal.success()).weighted(counting).root();
-		assertThat(root.getStores().get(SemiringStore.class).isDefined()).isTrue();
+		assertThat(root.getStores().get(Measures.class).isDefined()).isTrue();
 		// a plain ring cannot thread weights through tabled calls — its table refuses
 		Table table = (Table) root.getStores().get(Table.class).get();
 		assertThatThrownBy(table::assertTablingAllowed)
@@ -106,15 +109,15 @@ public class QueryTest {
 
 	@Test
 	public void aBoundedRingTablesStreaming() {
-		BoundedSemiring<SemiringStore> product = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+		BoundedSemiring<Measures> product = Measures.boundedProduct(COST);
 		Knowledge root = Query.of(Goal.success()).weighted(product).root();
 		((Table) root.getStores().get(Table.class).get()).assertTablingAllowed();
-		assertThat(root.getStores().get(SemiringStore.class).isDefined()).isTrue();
+		assertThat(root.getStores().get(Measures.class).isDefined()).isTrue();
 	}
 
 	@Test
 	public void weightedRefusesAnOccupiedTableSlot() {
-		Semiring<SemiringStore> counting = SemiringStore.product(Semirings.COUNTING);
+		Semiring<Measures> counting = Measures.product(COUNT);
 		assertThatThrownBy(() -> Query.of(Goal.success())
 				.tabled(Table.empty()).weighted(counting).root())
 				.isInstanceOf(IllegalStateException.class)
@@ -123,11 +126,11 @@ public class QueryTest {
 
 	@Test
 	public void weightedRefusesARootAlreadyCarryingTheRing() {
-		Semiring<SemiringStore> counting = SemiringStore.product(Semirings.COUNTING);
+		Semiring<Measures> counting = Measures.product(COUNT);
 		Knowledge seeded = Knowledge.empty().withStore(counting.one());
 		assertThatThrownBy(() -> Query.of(Goal.success()).from(seeded).weighted(counting).root())
 				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("SemiringStore");
+				.hasMessageContaining("Measures");
 	}
 
 	@Test

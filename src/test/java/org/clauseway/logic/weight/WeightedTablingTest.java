@@ -3,7 +3,8 @@ package org.clauseway.logic.weight;
 // ABOUTME: Semiring tabling end to end: a recursive tabled path relation under
 // ABOUTME: min-plus computes shortest costs — the answer cell folds by ⊕(min).
 
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measure;
+import org.clauseway.logic.solving.Measures;
 import static org.clauseway.logic.constraints.Constraints.unify;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
@@ -35,19 +36,22 @@ import org.junit.Test;
 
 public class WeightedTablingTest {
 
+	private static final Measure<Long> COST = Measure.of(WeightedTablingTest.class, "cost", Semirings.MIN_PLUS);
+	private static final Measure<Long> COUNT = Measure.of(WeightedTablingTest.class, "count", Semirings.COUNTING);
+
 	// a weighted graph: a→b(1), b→d(5), a→c(2), c→d(2)
 	private static Goal edge(Unifiable<String> x, Unifiable<String> y) {
-		return unify(x, lval("a")).and(unify(y, lval("b"))).and(Weights.factor(Semirings.MIN_PLUS, 1L))
-				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(Weights.factor(Semirings.MIN_PLUS, 5L)))
-				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(Weights.factor(Semirings.MIN_PLUS, 2L)))
-				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(Semirings.MIN_PLUS, 2L)));
+		return unify(x, lval("a")).and(unify(y, lval("b"))).and(Weights.factor(COST, 1L))
+				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(Weights.factor(COST, 5L)))
+				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(Weights.factor(COST, 2L)))
+				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(COST, 2L)));
 	}
 
-	private static final BoundedSemiring<SemiringStore> COST = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+	private static final BoundedSemiring<Measures> COSTS = Measures.boundedProduct(COST);
 
 	/** A region of x with the cost of proving it. */
 	private static Goal within(Unifiable<Integer> x, long cost, Integer... values) {
-		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(Semirings.MIN_PLUS, cost));
+		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(COST, cost));
 	}
 
 	/** Every world's cost for each value of 1..3 the tabled goal admits, costs sorted. */
@@ -55,10 +59,10 @@ public class WeightedTablingTest {
 		Unifiable<Integer> out = lvar();
 		Goal labelled = tabled.apply(out)
 				.and(unify(out, lval(1)).or(unify(out, lval(2))).or(unify(out, lval(3))));
-		return Weights.solveBounded(labelled, out, COST, BreadthFirstScheduler::new)
+		return Weights.solveBounded(labelled, out, COSTS, BreadthFirstScheduler::new)
 				.collect(Collectors.groupingBy(answer -> answer._1.get(), TreeMap::new,
 						Collectors.collectingAndThen(
-								Collectors.mapping(answer -> answer._2.get(Semirings.MIN_PLUS), Collectors.toList()),
+								Collectors.mapping(answer -> answer._2.get(COST), Collectors.toList()),
 								costs -> costs.stream().sorted().collect(Collectors.toList()))));
 	}
 
@@ -96,7 +100,7 @@ public class WeightedTablingTest {
 				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
 		Tabled<Tuple1<Unifiable<Integer>>> onward =
 				Tabling.define(args -> args.apply(x ->
-						constrained.apply(Tuple.of(x)).and(Weights.factor(Semirings.MIN_PLUS, 2L))));
+						constrained.apply(Tuple.of(x)).and(Weights.factor(COST, 2L))));
 
 		assertThat(costsByValue(out -> onward.apply(Tuple.of(out))))
 				.containsExactly(entry(1, asList(7L)), entry(2, asList(3L, 7L)), entry(3, asList(3L, 7L)));
@@ -108,28 +112,28 @@ public class WeightedTablingTest {
 				unify(x, lval("a")).or(unify(x, lval("b"))));
 		Unifiable<String> out = lvar();
 
-		List<Tuple2<Reified<String>, SemiringStore>> answers =
-				Weights.solveBounded(rel.apply(out), out, COST, BreadthFirstScheduler::new)
+		List<Tuple2<Reified<String>, Measures>> answers =
+				Weights.solveBounded(rel.apply(out), out, COSTS, BreadthFirstScheduler::new)
 						.collect(Collectors.toList());
 
 		assertThat(answers).hasSize(2);
-		assertThat(answers).allMatch(a -> a._2.get(Semirings.MIN_PLUS) == 0L);
+		assertThat(answers).allMatch(a -> a._2.get(COST) == 0L);
 	}
 
 	@Test
 	public void twoCallsOfOneEntryMultiplyItsValue() {
 		// the second call consumes the entry the first one sealed
 		Tabled<Tuple1<Unifiable<Integer>>> priced = Tabling.define(args -> args.apply(x ->
-				unify(x, lval(1)).and(Weights.factor(Semirings.MIN_PLUS, 3L))));
+				unify(x, lval(1)).and(Weights.factor(COST, 3L))));
 		Unifiable<Integer> out = lvar();
 
-		List<Tuple2<Reified<Integer>, SemiringStore>> answers = Weights.solveBounded(
+		List<Tuple2<Reified<Integer>, Measures>> answers = Weights.solveBounded(
 						priced.apply(Tuple.of(out)).and(priced.apply(Tuple.of(out))),
-						out, COST, BreadthFirstScheduler::new)
+						out, COSTS, BreadthFirstScheduler::new)
 				.collect(Collectors.toList());
 
 		assertThat(answers).hasSize(1);
-		assertThat(answers.get(0)._2.get(Semirings.MIN_PLUS)).isEqualTo(6L);
+		assertThat(answers.get(0)._2.get(COST)).isEqualTo(6L);
 	}
 
 	@Test
@@ -142,10 +146,10 @@ public class WeightedTablingTest {
 						}))));
 
 		Unifiable<String> dest = lvar();
-		BoundedSemiring<SemiringStore> product = SemiringStore.boundedProduct(Semirings.MIN_PLUS);
+		BoundedSemiring<Measures> product = Measures.boundedProduct(COST);
 
 		// solveBounded names the streaming-tabling strategy at the call site
-		List<Tuple2<Reified<String>, SemiringStore>> answers =
+		List<Tuple2<Reified<String>, Measures>> answers =
 				Weights.solveBounded(path.apply(Tuple.of(lval("a"), dest)), dest, product,
 								BreadthFirstScheduler::new)
 						.collect(Collectors.toList());
@@ -153,7 +157,7 @@ public class WeightedTablingTest {
 		// a→d: min(a→b→d = 6, a→c→d = 4) = 4
 		Long shortestToD = answers.stream()
 				.filter(p -> p._1.toString().contains("d"))
-				.map(p -> p._2.get(Semirings.MIN_PLUS))
+				.map(p -> p._2.get(COST))
 				.min(Long::compareTo)
 				.orElseThrow(() -> new AssertionError("no path to d"));
 		assertThat(shortestToD).isEqualTo(4L);
@@ -167,7 +171,7 @@ public class WeightedTablingTest {
 		Tabled<Unifiable<String>> rel = Tabling.define(x ->
 				unify(x, lval("a")).or(unify(x, lval("b"))));
 		Unifiable<String> out = lvar();
-		Semiring<SemiringStore> counting = SemiringStore.product(Semirings.COUNTING);
+		Semiring<Measures> counting = Measures.product(COUNT);
 
 		assertThatThrownBy(() ->
 				Weights.solveEach(rel.apply(out), out, counting, BreadthFirstScheduler::new)

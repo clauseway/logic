@@ -7,7 +7,7 @@ import org.clauseway.logic.solving.Call;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.fibers.interpreter.Channel;
 import org.clauseway.logic.solving.JoinMap;
-import org.clauseway.logic.solving.SemiringStore;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.vavr.collection.Vector;
@@ -22,7 +22,7 @@ import lombok.Getter;
  * {@link Channel} with this call's domain plugged in: the value is the
  * {@link JoinMap} from reified answer terms (alpha-equivalence rides their
  * equality) to their ⊕-folded cell values, each a {@link Condition}
- * over the weight ring {@code W}, a consumer is a frame awaiting
+ * over the weight ring, a consumer is a frame awaiting
  * the cell with its log cursor as the readiness predicate, and the seal is
  * the keys-final flag, fired when the cell's workforce proves that nothing
  * working for this entry can ever grow it again.
@@ -41,7 +41,7 @@ public class TableEntry {
 	/** The cell's ring: conditions over the weight ring. */
 	private final BoundedSemiring<Condition> semiring;
 
-	public TableEntry(Call<?> call, BoundedSemiring<SemiringStore> values) {
+	public TableEntry(Call<?> call, BoundedSemiring<Measures> values) {
 		this.call = call;
 		this.semiring = Condition.ring(values);
 		// consumers are frames awaiting the cell - growth and the seal wake
