@@ -3,6 +3,7 @@ package org.clauseway.logic.weight;
 // ABOUTME: The product Semiring<SemiringStore> is lawful — componentwise ⊕/⊗
 // ABOUTME: over its participating rings — so weighing many things in one pass is sound.
 
+import org.clauseway.logic.solving.SemiringStore;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.algebra.Semiring;

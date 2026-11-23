@@ -5,12 +5,12 @@ package org.clauseway.logic.tabling.table;
 
 import org.clauseway.logic.solving.Call;
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
 import org.clauseway.logic.solving.Residues;
-import org.clauseway.logic.solving.WeightedCondition;
+import org.clauseway.logic.solving.Condition;
+import org.clauseway.logic.solving.SemiringStore;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
@@ -42,7 +42,7 @@ import java.util.function.Function;
 public class Table implements Packaged {
 
 	/** Map from calls to their table entries */
-	private final ConcurrentHashMap<Call<?>, TableEntry<Object>> entries = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<Call<?>, TableEntry> entries = new ConcurrentHashMap<>();
 
 	/**
 	 * Per relation, every entry's argument pattern retrievable by subsumption
@@ -50,20 +50,20 @@ public class Table implements Packaged {
 	 * itself is one relation-agnostic key space, keyed by the call's identity
 	 * token whatever its type.
 	 */
-	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry<Object>>> subsumption =
+	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry>> subsumption =
 			new ConcurrentHashMap<>();
 
 	/** The weight ring: the value a derivation carries and a piece holds. */
-	private final BoundedSemiring<Object> semiring;
-	private final Function<Knowledge, Object> weightReader;
-	private final BiFunction<Knowledge, Object, Knowledge> weightWriter;
+	private final BoundedSemiring<SemiringStore> semiring;
+	private final Function<Knowledge, SemiringStore> weightReader;
+	private final BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter;
 
 	/** Why tabling is refused under this table, or null when it is allowed. */
 	private final String tablingForbidden;
 
-	private Table(BoundedSemiring<Object> semiring,
-			Function<Knowledge, Object> weightReader,
-			BiFunction<Knowledge, Object, Knowledge> weightWriter,
+	private Table(BoundedSemiring<SemiringStore> semiring,
+			Function<Knowledge, SemiringStore> weightReader,
+			BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter,
 			String tablingForbidden) {
 		this.semiring = semiring;
 		this.weightReader = weightReader;
@@ -76,10 +76,9 @@ public class Table implements Packaged {
 		return plain(null);
 	}
 
-	@SuppressWarnings("unchecked")
 	private static Table plain(String tablingForbidden) {
-		return new Table((BoundedSemiring<Object>) (BoundedSemiring<?>) Semirings.BOOLEAN,
-				p -> true, (p, v) -> p, tablingForbidden);
+		SemiringStore present = SemiringStore.PRESENCE.one();
+		return new Table(SemiringStore.PRESENCE, p -> present, (p, v) -> p, tablingForbidden);
 	}
 
 	/**
@@ -88,9 +87,9 @@ public class Table implements Packaged {
 	 * Bounded is streaming's termination guarantee ({@code a* = 1}); tabling
 	 * carries no ring that is not.
 	 */
-	public static Table weighted(BoundedSemiring<Object> semiring,
-			Function<Knowledge, Object> weightReader,
-			BiFunction<Knowledge, Object, Knowledge> weightWriter) {
+	public static Table weighted(BoundedSemiring<SemiringStore> semiring,
+			Function<Knowledge, SemiringStore> weightReader,
+			BiFunction<Knowledge, SemiringStore, Knowledge> weightWriter) {
 		return new Table(semiring, weightReader, weightWriter, null);
 	}
 
@@ -129,7 +128,7 @@ public class Table implements Packaged {
 	 * piece's region was imposed by the delivery's restate, and its value
 	 * is multiplied into the running value here.
 	 */
-	public Knowledge absorb(Knowledge unifiedPkg, Object pieceValue) {
+	public Knowledge absorb(Knowledge unifiedPkg, SemiringStore pieceValue) {
 		return weightWriter.apply(unifiedPkg, semiring.times(weightReader.apply(unifiedPkg), pieceValue));
 	}
 
@@ -138,8 +137,8 @@ public class Table implements Packaged {
 	 * derivation is one piece, the region it holds in at the running value
 	 * it carries; a ground answer at the ring's 1 is the cell's 1.
 	 */
-	public WeightedCondition<Object> capture(Knowledge answerPkg, Residues residues) {
-		return WeightedCondition.of(semiring, residues, weightReader.apply(answerPkg));
+	public Condition capture(Knowledge answerPkg, Residues residues) {
+		return Condition.of(semiring, residues, weightReader.apply(answerPkg));
 	}
 
 	// ---- entries ----
@@ -148,9 +147,9 @@ public class Table implements Packaged {
 	 * Get or create a table entry for the given call.
 	 * If this is the first time we've seen this call, a new TableEntry is created.
 	 */
-	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
+	public TableEntry getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, semiring);
+			TableEntry entry = new TableEntry(c, semiring);
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;
@@ -164,16 +163,16 @@ public class Table implements Packaged {
 	 * entry is sound mid-stream by the subset property. The entry's answers
 	 * are a superset filtered by consumption (unify + the caller's own state).
 	 */
-	public TableEntry<Object> reusableSubsumer(Call<?> key) {
-		TableEntry<Object> exact = getEntry(key);
+	public TableEntry reusableSubsumer(Call<?> key) {
+		TableEntry exact = getEntry(key);
 		if (exact != null) {
 			return exact;
 		}
-		SubsumptionMap<TableEntry<Object>> patterns = subsumption.get(key.getRelation());
+		SubsumptionMap<TableEntry> patterns = subsumption.get(key.getRelation());
 		if (patterns == null) {
 			return null;
 		}
-		for (TableEntry<Object> e : patterns.subsumers(key.getArguments())) {
+		for (TableEntry e : patterns.subsumers(key.getArguments())) {
 			if (e.getCall().subsumes(key)) {
 				return e;
 			}
@@ -184,7 +183,7 @@ public class Table implements Packaged {
 	/**
 	 * Get an existing table entry, or null if the call hasn't been tabled yet.
 	 */
-	public Collection<TableEntry<Object>> entries() {
+	public Collection<TableEntry> entries() {
 		return entries.values();
 	}
 
@@ -192,12 +191,12 @@ public class Table implements Packaged {
 	 * A SEALED entry whose call subsumes {@code key}, or null. Retrieval by the
 	 * subsumption trie ({@link SubsumptionMap}); runs only on exact misses.
 	 */
-	public TableEntry<Object> findSealedSubsumer(Call<?> key) {
-		SubsumptionMap<TableEntry<Object>> patterns = subsumption.get(key.getRelation());
+	public TableEntry findSealedSubsumer(Call<?> key) {
+		SubsumptionMap<TableEntry> patterns = subsumption.get(key.getRelation());
 		if (patterns == null) {
 			return null;
 		}
-		for (TableEntry<Object> e : patterns.subsumers(key.getArguments())) {
+		for (TableEntry e : patterns.subsumers(key.getArguments())) {
 			// the trie prunes by TERM pattern only — the full gate (relation
 			// identity, constraint-free-only residues) is Call.subsumes: a
 			// constrained entry is NARROWER than its term pattern claims and
@@ -209,7 +208,7 @@ public class Table implements Packaged {
 		return null;
 	}
 
-	public TableEntry<Object> getEntry(Call<?> call) {
+	public TableEntry getEntry(Call<?> call) {
 		return entries.get(call);
 	}
 

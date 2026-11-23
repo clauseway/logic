@@ -1,4 +1,4 @@
-package org.clauseway.logic.weight;
+package org.clauseway.logic.solving;
 
 // ABOUTME: One accumulated value per participating semiring, keyed by the ring
 // ABOUTME: itself — the product semiring reified, so one pass computes many things.
@@ -6,6 +6,7 @@ package org.clauseway.logic.weight;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.algebra.Semiring;
+import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.vavr.collection.Array;
@@ -31,6 +32,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @EqualsAndHashCode
 public final class SemiringStore implements Packaged {
+
+	/**
+	 * The product of presence alone: a store that says only that a region is
+	 * proven. The ring of a query that computes no value.
+	 */
+	public static final BoundedSemiring<SemiringStore> PRESENCE = boundedProduct(Semirings.BOOLEAN);
 
 	private final LinkedHashMap<Semiring<?>, Object> values;
 
@@ -73,12 +80,11 @@ public final class SemiringStore implements Packaged {
 	}
 
 	/** A table whose cell folds by {@code product} and whose running value is the store. */
-	@SuppressWarnings("unchecked")
 	public static Table table(BoundedSemiring<SemiringStore> product) {
 		return Table.weighted(
-				(BoundedSemiring<Object>) (BoundedSemiring<?>) product,
-				p -> p.getStores().get(SemiringStore.class).getOrElse(product.one()),
-				(p, v) -> p.putStore((SemiringStore) v));
+				product,
+				p -> p.getStores().get(SemiringStore.class).map(SemiringStore.class::cast).getOrElse(product.one()),
+				(p, v) -> p.putStore(v));
 	}
 
 	/**
@@ -107,18 +113,25 @@ public final class SemiringStore implements Packaged {
 		return new BoundedProduct(asSemirings);
 	}
 
-	@RequiredArgsConstructor
 	private static class Product implements Semiring<SemiringStore> {
 		private final Array<Semiring<?>> rings;
+		private final SemiringStore zero;
+		private final SemiringStore one;
+
+		Product(Array<Semiring<?>> rings) {
+			this.rings = rings;
+			this.zero = seed(false);
+			this.one = seed(true);
+		}
 
 		@Override
 		public SemiringStore zero() {
-			return seed(false);
+			return zero;
 		}
 
 		@Override
 		public SemiringStore one() {
-			return seed(true);
+			return one;
 		}
 
 		@Override

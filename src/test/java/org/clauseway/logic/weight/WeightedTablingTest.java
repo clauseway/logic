@@ -3,6 +3,7 @@ package org.clauseway.logic.weight;
 // ABOUTME: Semiring tabling end to end: a recursive tabled path relation under
 // ABOUTME: min-plus computes shortest costs — the answer cell folds by ⊕(min).
 
+import org.clauseway.logic.solving.SemiringStore;
 import static org.clauseway.logic.constraints.Constraints.unify;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;

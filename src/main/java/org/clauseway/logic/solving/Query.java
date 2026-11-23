@@ -27,7 +27,6 @@ import org.clauseway.logic.goals.optimizer.Optimizer;
 import org.clauseway.logic.goals.optimizer.OptimizerStore;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.tabling.table.Table;
-import org.clauseway.logic.weight.SemiringStore;
 import org.clauseway.vavr.collection.List;
 import java.util.Arrays;
 import org.clauseway.logic.unification.terms.Reified;

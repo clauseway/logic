@@ -3,6 +3,7 @@ package org.clauseway.logic.weight;
 // ABOUTME: Weighted inference end to end: factor injects per-choice weights,
 // ABOUTME: solve ⊕-folds them, and one pass computes count and probability together.
 
+import org.clauseway.logic.solving.SemiringStore;
 import static org.clauseway.logic.constraints.Constraints.unify;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;

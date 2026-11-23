@@ -19,7 +19,8 @@ import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.goals.optimizer.Barrier;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Call;
-import org.clauseway.logic.solving.WeightedCondition;
+import org.clauseway.logic.solving.Condition;
+import org.clauseway.logic.solving.SemiringStore;
 import org.clauseway.logic.tabling.table.Reader;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.logic.tabling.table.TableEntry;
@@ -164,11 +165,11 @@ public class Tabling {
 					// subsumptive reuse: a sealed general entry is a read-only relation
 					// containing every answer this instance call could produce (subset
 					// property) — read it through consume's unification filter
-					TableEntry<Object> subsumer = table.reusableSubsumer(key);
+					TableEntry subsumer = table.reusableSubsumer(key);
 					if (subsumer != null) {
 						return consume(subsumer, reader, subsumer.answers());
 					}
-					TableEntry<Object> entry = table.getOrCreateEntry(key);
+					TableEntry entry = table.getOrCreateEntry(key);
 					// the ANONYMOUS MASTER, selected by the claim-once CAS
 					// (Fiber.produce): the body runs as this entry's
 					// workforce and belongs to no caller; production is the
@@ -222,7 +223,7 @@ public class Tabling {
 				.map(table -> {
 					Call<Object> key = Call.of(relation,
 							MiniKanren.reify(p.substitution(), argsTerm).ground());
-					TableEntry<?> entry = table.getEntry(key);
+					TableEntry entry = table.getEntry(key);
 					// a sealed subsumer's count bounds the instance's emissions
 					// (subset property) — the same lookup reuse consumes through
 					return entry != null ? entry : table.findSealedSubsumer(key);
@@ -248,12 +249,12 @@ public class Tabling {
 	 * event the counters need. Duplicate answers fail their branch.
 	 */
 	private static Fiber<Nothing> produce(
-			TableEntry<Object> entry,
+			TableEntry entry,
 			Goal goal,
 			Knowledge bodyPkg,
 			Unifiable<?> argsTerm,
 			Table table,
-			Emitter<JoinMap<Reified<?>, WeightedCondition<Object>>> emitter) {
+			Emitter<JoinMap<Reified<?>, Condition>> emitter) {
 		return Propagation.verifiedEach(Barrier.of(goal).apply(bodyPkg)).apply(answerPkg -> {
 			// the Table transport is the canary: a goal that returned a fresh
 			// package instead of deriving from its input shed every store — the
@@ -279,7 +280,7 @@ public class Tabling {
 			return Residues.all(answerPkg, argsTerm).flatMap(answer -> {
 				// what the cell caches: the term and the value this derivation
 				// carries — caller-agnostic, since the body ran from ONE
-				WeightedCondition<Object> cached = table.capture(answerPkg, answer._2);
+				Condition cached = table.capture(answerPkg, answer._2);
 				// production is the emission: the fold FEEDS the parked
 				// consumers as this producer's tail; a duplicate answer
 				// is an inert fold, an entailed region is absorbed —
@@ -300,7 +301,7 @@ public class Tabling {
 	 * 		consumption starts from the answers as of the call; every later
 	 * 		value arrives with the wake, never polled
 	 */
-	static Fiber<Nothing> consume(TableEntry<Object> entry, Reader reader, JoinMap<Reified<?>, WeightedCondition<Object>> answers) {
+	static Fiber<Nothing> consume(TableEntry entry, Reader reader, JoinMap<Reified<?>, Condition> answers) {
 		// the log walk: every ascent is one event - a fresh term, a new
 		// region, an improved fold. Inside readers take them all (the
 		// fixpoint's fuel - distributivity makes delivering each arrival
@@ -327,10 +328,10 @@ public class Tabling {
 		// object only when knowledge grew, so identity is the predicate -
 		// upward-closed for free. The frame's ambient scope records the
 		// wait - the sleeper edge completion detection reads
-		JoinMap<Reified<?>, WeightedCondition<Object>> snapshot = answers;
+		JoinMap<Reified<?>, Condition> snapshot = answers;
 		return Fiber.await(entry.channel(), v -> v != snapshot)
 				.flatMap(r -> {
-					JoinMap<Reified<?>, WeightedCondition<Object>> current = r.getValue();
+					JoinMap<Reified<?>, Condition> current = r.getValue();
 					if (atEnd.getCursor() < current.logSize() || !r.isSealed()) {
 						return Fiber.defer(() -> consume(entry, atEnd, current));
 					}
@@ -351,7 +352,7 @@ public class Tabling {
 	 * violated residue all silently fail the delivery and consumption moves
 	 * on.
 	 */
-	private static Fiber<Nothing> deliver(Reader reader, Reified<?> term, WeightedCondition<Object> value) {
+	private static Fiber<Nothing> deliver(Reader reader, Reified<?> term, Condition value) {
 		// a value delivers per piece: each piece is one branch, its region
 		// restated onto that delivery's fresh vars and its own value
 		// absorbed; regions are disjuncts, so they fork like any other
@@ -362,7 +363,7 @@ public class Tabling {
 	}
 
 	private static Fiber<Nothing> deliverAtom(Reader reader, Reified<?> term, Residues residues,
-			Object pieceValue) {
+			SemiringStore pieceValue) {
 		Fiber.Fn<Knowledge, Nothing> k = reader.getContinuation();
 		return Residues.restate(term, residues, reader.getArgsTerm())
 				.apply(reader.getPkg())
@@ -378,7 +379,7 @@ public class Tabling {
 	 * streamed every ascent as fuel.
 	 */
 	private static Fiber<Nothing> deliverSealed(Reader reader,
-			JoinMap<Reified<?>, WeightedCondition<Object>> answers) {
+			JoinMap<Reified<?>, Condition> answers) {
 		if (reader.isInside()) {
 			return Fiber.done(Nothing.nothing());
 		}

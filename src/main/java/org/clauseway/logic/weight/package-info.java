@@ -7,7 +7,7 @@
  * {@code Weights.factor(ring, weight)} is a goal that multiplies a weight into
  * the running value of its ring, and {@code solve}, {@code solveEach} and
  * {@code solveBounded} run a goal and fold or stream the per-answer weights.
- * {@link org.clauseway.logic.weight.SemiringStore} is the {@code Packaged}
+ * {@link org.clauseway.logic.solving.SemiringStore} is the {@code Packaged}
  * value that carries one running value per participating ring; its
  * {@code product} builds the componentwise semiring the solves operate on,
  * and its {@code table} methods build the tabling {@code Table} for a ring

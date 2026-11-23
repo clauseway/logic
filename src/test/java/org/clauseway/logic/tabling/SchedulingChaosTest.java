@@ -18,7 +18,7 @@ import org.clauseway.logic.finitedomain.FiniteDomain;
 import org.clauseway.logic.finitedomain.Ints;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Term;
-import org.clauseway.logic.weight.SemiringStore;
+import org.clauseway.logic.solving.SemiringStore;
 import org.clauseway.logic.weight.Weights;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;

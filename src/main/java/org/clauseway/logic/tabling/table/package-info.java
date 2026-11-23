@@ -11,7 +11,7 @@
  * {@code org.clauseway.logic.solving.Query#tabled} seeds it into the root
  * package. A {@code TableEntry} is the answer cell of one call: a
  * {@code JoinMap} from reified answer terms to their folded values (each a
- * {@code WeightedCondition}: the regions the answer holds in, with their
+ * {@code Condition}: the regions the answer holds in, with their
  * values), the
  * channel consumers park at, and the seal that marks it complete. A
  * {@link org.clauseway.logic.tabling.table.Reader} bundles a consuming
