@@ -58,27 +58,18 @@ public class Table implements Packaged {
 	private final Function<Knowledge, Measures> weightReader;
 	private final BiFunction<Knowledge, Measures, Knowledge> weightWriter;
 
-	/** Why tabling is refused under this table, or null when it is allowed. */
-	private final String tablingForbidden;
-
 	private Table(BoundedSemiring<Measures> semiring,
 			Function<Knowledge, Measures> weightReader,
-			BiFunction<Knowledge, Measures, Knowledge> weightWriter,
-			String tablingForbidden) {
+			BiFunction<Knowledge, Measures, Knowledge> weightWriter) {
 		this.semiring = semiring;
 		this.weightReader = weightReader;
 		this.weightWriter = weightWriter;
-		this.tablingForbidden = tablingForbidden;
 	}
 
 	/** Plain tabling: regions present or absent, and no running value to thread. */
 	public static Table empty() {
-		return plain(null);
-	}
-
-	private static Table plain(String tablingForbidden) {
 		Measures present = Measures.PRESENCE.one();
-		return new Table(Measures.PRESENCE, p -> present, (p, v) -> p, tablingForbidden);
+		return new Table(Measures.PRESENCE, p -> present, (p, v) -> p);
 	}
 
 	/**
@@ -90,24 +81,7 @@ public class Table implements Packaged {
 	public static Table weighted(BoundedSemiring<Measures> semiring,
 			Function<Knowledge, Measures> weightReader,
 			BiFunction<Knowledge, Measures, Knowledge> weightWriter) {
-		return new Table(semiring, weightReader, weightWriter, null);
-	}
-
-	/**
-	 * A weighted solve that CANNOT thread weights through tabling — the plain
-	 * {@code solve}/{@code solveEach}, whose semiring may be non-idempotent or
-	 * unbounded. It presents as a plain table but refuses an actual tabled
-	 * call, so dropped weights fail loudly instead of silently miscomputing.
-	 */
-	public static Table refusingTabling(String reason) {
-		return plain(reason);
-	}
-
-	/** Loud failure when a tabled call runs under a table that cannot support it. */
-	public void assertTablingAllowed() {
-		if (tablingForbidden != null) {
-			throw new IllegalStateException(tablingForbidden);
-		}
+		return new Table(semiring, weightReader, weightWriter);
 	}
 
 	// ---- the per-step decisions ----

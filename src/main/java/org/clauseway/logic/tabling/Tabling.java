@@ -159,9 +159,6 @@ public class Tabling {
 					Call<Object> key = Call.of(relation, reifiedArgs, keyResidues);
 					Reader reader = Reader.of(k, callerPkg, argsTerm);
 					Table table = reader.getTable();
-					// a weighted solve whose semiring cannot table (non-idempotent,
-					// non-closed) would silently drop weights here — refuse loudly
-					table.assertTablingAllowed();
 					// subsumptive reuse: a sealed general entry is a read-only relation
 					// containing every answer this instance call could produce (subset
 					// property) — read it through consume's unification filter

@@ -4,7 +4,6 @@ package org.clauseway.logic.solving;
 // ABOUTME: semiring reified, so one pass computes many things.
 
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Packaged;
@@ -19,7 +18,7 @@ import lombok.RequiredArgsConstructor;
  * {@link Measure} keeps its own running value under its semiring. Rides the
  * {@link Packaged package} so branches carry independent values for free.
  *
- * <p>The bundle is operated on by the PRODUCT semiring ({@link #product}),
+ * <p>The bundle is operated on by the PRODUCT semiring ({@link #boundedProduct}),
  * whose ⊕/⊗ act measure by measure. Every bundle in circulation is COMPLETE
  * — it holds a value for every measure of its product — because they all
  * descend from the product's {@link Semiring#one() one}/{@link Semiring#zero()
@@ -75,26 +74,6 @@ public final class Measures implements Packaged {
 				.collect(java.util.stream.Collectors.joining(", ", "{", "}"));
 	}
 
-	/**
-	 * The product semiring over {@code measures}: elements are bundles holding
-	 * one value per measure, combined measure by measure. Lawful whenever each
-	 * measure's ring is (a product of semirings is a semiring).
-	 */
-	public static Semiring<Measures> product(Measure<?>... measures) {
-		return new Product(distinct(measures));
-	}
-
-	/**
-	 * The table a weighted solve seeds — how tabled calls treat values under
-	 * this ring. A plain semiring cannot thread values through tabled calls,
-	 * so its table refuses tabling outright.
-	 */
-	public static Table table(Semiring<Measures> ring) {
-		return Table.refusingTabling(
-				"weighted tabling needs solveBounded; "
-						+ "solve/solveEach do not thread weights through tabled calls");
-	}
-
 	/** A table whose cell folds by {@code product} and whose running value is the bundle. */
 	public static Table table(BoundedSemiring<Measures> product) {
 		return Table.weighted(
@@ -104,22 +83,13 @@ public final class Measures implements Packaged {
 	}
 
 	/**
-	 * The product as an {@link IdempotentSemiring} — its ⊕ is idempotent
-	 * because every measure's is, which is what tabling's answer cell demands
-	 * (a non-idempotent measure would never let the fixpoint converge).
-	 */
-	public static IdempotentSemiring<Measures> idempotentProduct(Measure<?>... measures) {
-		return new IdempotentProduct(distinct(requiring(IdempotentSemiring.class, "idempotent", measures)));
-	}
-
-	/**
-	 * The product as a {@link BoundedSemiring} — bounded because every measure
-	 * is (1 is the top measure by measure), so its star is the degenerate
-	 * {@code a* = 1} and streaming tabling terminates. The type
-	 * {@code solveBounded} demands.
+	 * The product semiring over {@code measures}: elements are bundles holding
+	 * one value per measure, combined measure by measure. Bounded because
+	 * every measure is (1 is the top measure by measure), so its star is the
+	 * degenerate {@code a* = 1} and tabling terminates.
 	 */
 	public static BoundedSemiring<Measures> boundedProduct(Measure<?>... measures) {
-		return new BoundedProduct(distinct(requiring(BoundedSemiring.class, "bounded", measures)));
+		return new Product(distinct(measures));
 	}
 
 	/** The measures in order, refusing one identity stated twice. */
@@ -134,16 +104,7 @@ public final class Measures implements Packaged {
 		return seen;
 	}
 
-	private static Measure<?>[] requiring(Class<?> kind, String property, Measure<?>... measures) {
-		for (Measure<?> measure : measures) {
-			if (!kind.isInstance(measure.getRing())) {
-				throw new IllegalArgumentException("the ring of " + measure + " is not " + property);
-			}
-		}
-		return measures;
-	}
-
-	private static class Product implements Semiring<Measures> {
+	private static final class Product implements BoundedSemiring<Measures> {
 		private final Array<Measure<?>> measures;
 		private final Measures zero;
 		private final Measures one;
@@ -188,18 +149,6 @@ public final class Measures implements Packaged {
 				m = m.put(measure, one ? measure.getRing().one() : measure.getRing().zero());
 			}
 			return new Measures(m);
-		}
-	}
-
-	private static final class IdempotentProduct extends Product implements IdempotentSemiring<Measures> {
-		IdempotentProduct(Array<Measure<?>> measures) {
-			super(measures);
-		}
-	}
-
-	private static final class BoundedProduct extends Product implements BoundedSemiring<Measures> {
-		BoundedProduct(Array<Measure<?>> measures) {
-			super(measures);
 		}
 	}
 

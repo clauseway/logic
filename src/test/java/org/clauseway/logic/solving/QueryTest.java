@@ -36,7 +36,6 @@ import org.junit.Test;
 public class QueryTest {
 
 	private static final Measure<Long> COST = Measure.of(QueryTest.class, "cost", Semirings.MIN_PLUS);
-	private static final Measure<Long> COUNT = Measure.of(QueryTest.class, "count", Semirings.COUNTING);
 
 	@Test
 	public void theRootCarriesATableByDefault() {
@@ -96,39 +95,24 @@ public class QueryTest {
 	}
 
 	@Test
-	public void weightedSeedsTheRingAndItsTable() {
-		Semiring<Measures> counting = Measures.product(COUNT);
-		Knowledge root = Query.of(Goal.success()).weighted(counting).root();
-		assertThat(root.getStores().get(Measures.class).isDefined()).isTrue();
-		// a plain ring cannot thread weights through tabled calls — its table refuses
-		Table table = (Table) root.getStores().get(Table.class).get();
-		assertThatThrownBy(table::assertTablingAllowed)
-				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("solveBounded");
-	}
-
-	@Test
-	public void aBoundedRingTablesStreaming() {
-		BoundedSemiring<Measures> product = Measures.boundedProduct(COST);
-		Knowledge root = Query.of(Goal.success()).weighted(product).root();
-		((Table) root.getStores().get(Table.class).get()).assertTablingAllowed();
-		assertThat(root.getStores().get(Measures.class).isDefined()).isTrue();
+	public void weightedSeedsTheMeasuresAndTheirTable() {
+		Knowledge root = Query.of(Goal.success()).weighted(COST).root();
+		assertThat(root.getStores().get(Table.class).isDefined()).isTrue();
+		assertThat(root.getStore(Measures.class).get(COST)).isEqualTo(0L);
 	}
 
 	@Test
 	public void weightedRefusesAnOccupiedTableSlot() {
-		Semiring<Measures> counting = Measures.product(COUNT);
 		assertThatThrownBy(() -> Query.of(Goal.success())
-				.tabled(Table.empty()).weighted(counting).root())
+				.tabled(Table.empty()).weighted(COST).root())
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("weighted");
 	}
 
 	@Test
 	public void weightedRefusesARootAlreadyCarryingTheRing() {
-		Semiring<Measures> counting = Measures.product(COUNT);
-		Knowledge seeded = Knowledge.empty().withStore(counting.one());
-		assertThatThrownBy(() -> Query.of(Goal.success()).from(seeded).weighted(counting).root())
+		Knowledge seeded = Knowledge.empty().withStore(Measures.boundedProduct(COST).one());
+		assertThatThrownBy(() -> Query.of(Goal.success()).from(seeded).weighted(COST).root())
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("Measures");
 	}

@@ -19,7 +19,6 @@ import org.clauseway.logic.finitedomain.Ints;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.solving.Measure;
-import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.weight.Weights;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
@@ -113,12 +112,12 @@ public class SchedulingChaosTest {
 								return edge(x, z).and(self.apply(Tuple.of(z, y)));
 							}))));
 			Unifiable<String> dest = lvar();
-			long shortest = Weights.solveBounded(
-							path.apply(Tuple.of(lval("a"), dest)), dest,
-							Measures.boundedProduct(COST),
-							f -> RandomizedScheduler.of(f, s))
-					.filter(answer -> answer._1.toString().contains("d"))
-					.map(answer -> answer._2.get(COST))
+			long shortest = Query.of(path.apply(Tuple.of(lval("a"), dest)))
+					.weighted(COST)
+					.on(f -> RandomizedScheduler.of(f, s))
+					.select(dest).all().rows()
+					.filter(row -> row.get(dest).equals("d"))
+					.map(row -> row.value(COST))
 					.min(Long::compareTo)
 					.orElseThrow(() -> new AssertionError("no path to d under seed " + s));
 			assertThat(shortest).as("seed %d", s).isEqualTo(4L);
@@ -139,11 +138,11 @@ public class SchedulingChaosTest {
 								return edge(x, z).and(self.apply(Tuple.of(z, y)));
 							}))));
 			Unifiable<String> dest = lvar();
-			List<String> terms = Weights.solveBounded(
-							path.apply(Tuple.of(lval("a"), dest)), dest,
-							Measures.boundedProduct(COST),
-							f -> RandomizedScheduler.of(f, s))
-					.map(answer -> answer._1.toString())
+			List<String> terms = Query.of(path.apply(Tuple.of(lval("a"), dest)))
+					.weighted(COST)
+					.on(f -> RandomizedScheduler.of(f, s))
+					.select(dest).all().rows()
+					.map(row -> row.get(dest))
 					.collect(Collectors.toList());
 			assertThat(terms)
 					.as("seed %d delivers each term exactly once", s)

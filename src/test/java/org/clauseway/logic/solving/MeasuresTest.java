@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
-import org.clauseway.functional.fibers.schedulers.BreadthFirstScheduler;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.logic.weight.Weights;
@@ -23,7 +22,6 @@ public class MeasuresTest {
 
 	private static final Measure<Long> COST = Measure.of(MeasuresTest.class, "cost", Semirings.MIN_PLUS);
 	private static final Measure<Long> TIME = Measure.of(MeasuresTest.class, "time", Semirings.MIN_PLUS);
-	private static final Measure<Long> ROUTES = Measure.of(MeasuresTest.class, "routes", Semirings.COUNTING);
 
 	@Test
 	public void twoMeasuresOverOneRingKeepSeparateValues() {
@@ -48,18 +46,11 @@ public class MeasuresTest {
 
 	@Test
 	public void aProductRefusesOneMeasureTwice() {
-		Measure<Long> counted = Measure.of(MeasuresTest.class, "cost", Semirings.COUNTING);
+		Measure<Boolean> sameName = Measure.of(MeasuresTest.class, "cost", Semirings.BOOLEAN);
 
-		assertThatThrownBy(() -> Measures.product(COST, counted))
+		assertThatThrownBy(() -> Measures.boundedProduct(COST, sameName))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining("MeasuresTest.cost");
-	}
-
-	@Test
-	public void aBoundedProductRefusesAMeasureWhoseRingIsNotBounded() {
-		assertThatThrownBy(() -> Measures.boundedProduct(COST, ROUTES))
-				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessageContaining("MeasuresTest.routes");
 	}
 
 	@Test
@@ -82,8 +73,8 @@ public class MeasuresTest {
 		Unifiable<Integer> x = lvar();
 		Goal goal = unify(x, lval(1)).and(Weights.factor(COST, 5L)).and(Weights.factor(TIME, 9L));
 
-		List<Long> costs = Weights.solveBounded(goal, x, Measures.boundedProduct(COST), BreadthFirstScheduler::new)
-				.map(answer -> answer._2.get(COST))
+		List<Long> costs = Query.of(goal).weighted(COST).select(x).rows()
+				.map(row -> row.value(COST))
 				.collect(Collectors.toList());
 
 		assertThat(costs).containsExactly(5L);

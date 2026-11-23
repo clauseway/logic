@@ -7,7 +7,6 @@ package org.clauseway.logic.solving;
 import java.util.stream.Collectors;
 import org.clauseway.functional.Exceptions;
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Cont;
 import org.clauseway.functional.fibers.Fiber;
@@ -141,39 +140,22 @@ public final class Query {
 	}
 
 	/**
-	 * The ring slot: weighs the solve under {@code ring} — plants the ring's
-	 * {@code one()} as the running {@link Measures} and COMPUTES the
-	 * table slot from the ring. A plain semiring cannot thread weights
-	 * through tabled calls, so its table refuses tabling; see the bounded
-	 * overload for the rings tabling can carry.
-	 */
-	public Query weighted(Semiring<Measures> ring) {
-		return weighted(Measures.table(ring), ring.one());
-	}
-
-	/** {@link #weighted(Semiring)} with streaming tabling: cells fold by the bounded ring. */
-	public Query weighted(BoundedSemiring<Measures> ring) {
-		return weighted(Measures.table(ring), ring.one()).withProduct(ring);
-	}
-
-	/**
 	 * The values the solve computes: every factor stated for one of these
 	 * measures is multiplied along its derivation, tabled calls included,
 	 * and each row of a {@link #select} states the best value of its
-	 * answer. A factor for a measure not named here is inert.
+	 * answer. A factor for a measure not named here is inert. Plants the
+	 * product's {@code one()} as the running {@link Measures} and COMPUTES
+	 * the table slot from the product.
 	 */
 	public Query weighted(Measure<?> measure, Measure<?>... measures) {
-		return weighted(Measures.boundedProduct(Stream.concat(
-				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new)));
+		BoundedSemiring<Measures> ring = Measures.boundedProduct(Stream.concat(
+				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new));
+		return withRingTable(Measures.table(ring)).withProduct(ring).slotted(ring.one(), "weighted()");
 	}
 
 	/** The product the answers' values fold by; presence alone when nothing is weighed. */
 	BoundedSemiring<Measures> product() {
 		return product != null ? product : Measures.PRESENCE;
-	}
-
-	private Query weighted(Table ringTable, Measures one) {
-		return withRingTable(ringTable).slotted(one, "weighted()");
 	}
 
 	private Query slotted(Packaged store, String owner) {
