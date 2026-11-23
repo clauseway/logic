@@ -12,7 +12,6 @@ import org.clauseway.logic.tabling.Tabling;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.WeightedCondition;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
-import org.clauseway.logic.unification.terms.Reified;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
@@ -120,7 +119,7 @@ public class Table implements Packaged {
 	 * package, whose substitutions carry the call pattern, and stamped as a
 	 * body.
 	 */
-	public Knowledge bodyState(Knowledge callerPkg) {
+	public Knowledge initialize(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
 		return weightWriter.apply(callerPkg, semiring.one()).putStore(InBody.MARKER);
 	}

@@ -28,7 +28,6 @@ import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
-import org.clauseway.functional.tuples.Tuple2;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -182,7 +181,7 @@ public class Tabling {
 					// and the key's residues restated, so the cache holds
 					// exactly the region the key names — every caller filters
 					// at consumption by its own state
-					return Fiber.produce(entry.channel(), emit -> {
+					return Fiber.produce(entry.channel(), emitter -> {
 								// the key cannot represent a parked suspension and the
 								// caller-agnostic body must not inherit one — refuse loudly;
 								// consuming an existing entry under one stays legal (the
@@ -192,7 +191,7 @@ public class Tabling {
 											"a tabled call cannot become master under parked suspensions: "
 													+ "the call key cannot see them and the body must not inherit them");
 								}
-								Knowledge bodyPkg = stripConstraints(table.bodyState(callerPkg));
+								Knowledge bodyPkg = stripConstraints(table.initialize(callerPkg));
 								// the master's goal: the key re-imposed at the live
 								// anchor, then the body — the same restate delivery
 								// uses; its image half re-unifies already-bound args
@@ -202,7 +201,7 @@ public class Tabling {
 										: Conjunction.of(
 										Residues.restate(reifiedArgs, keyResidues, argsTerm),
 										body.get());
-								return produce(entry, seeded, bodyPkg, argsTerm, table, emit);
+								return produce(entry, seeded, bodyPkg, argsTerm, table, emitter);
 							})
 							// a lost claim is a silent no-op: winner or loser, every
 							// caller falls through to here and reads as a consumer
@@ -254,7 +253,7 @@ public class Tabling {
 			Knowledge bodyPkg,
 			Unifiable<?> argsTerm,
 			Table table,
-			Emitter<JoinMap<Reified<?>, WeightedCondition<Object>>> emit) {
+			Emitter<JoinMap<Reified<?>, WeightedCondition<Object>>> emitter) {
 		return Propagation.verifiedEach(Barrier.of(goal).apply(bodyPkg)).apply(answerPkg -> {
 			// the Table transport is the canary: a goal that returned a fresh
 			// package instead of deriving from its input shed every store — the
@@ -281,11 +280,11 @@ public class Tabling {
 				// what the cell caches: the term and the value this derivation
 				// carries — caller-agnostic, since the body ran from ONE
 				WeightedCondition<Object> cached = table.capture(answerPkg, answer._2);
-				// production is the emit: the fold FEEDS the parked
+				// production is the emission: the fold FEEDS the parked
 				// consumers as this producer's tail; a duplicate answer
 				// is an inert fold, an entailed region is absorbed —
 				// no delta, no wake
-				return emit.emit(entry.answerDelta(answer._1, cached));
+				return emitter.emit(entry.answerDelta(answer._1, cached));
 			});
 		});
 	}
