@@ -102,6 +102,36 @@ public class WeightedTablingTest {
 	}
 
 	@Test
+	public void aTabledAnswerWithNoFactorHoldsAtOne() {
+		Tabled<Unifiable<String>> rel = Tabling.define(x ->
+				unify(x, lval("a")).or(unify(x, lval("b"))));
+		Unifiable<String> out = lvar();
+
+		List<Tuple2<Reified<String>, SemiringStore>> answers =
+				Weights.solveBounded(rel.apply(out), out, COST, BreadthFirstScheduler::new)
+						.collect(Collectors.toList());
+
+		assertThat(answers).hasSize(2);
+		assertThat(answers).allMatch(a -> a._2.get(Semirings.MIN_PLUS) == 0L);
+	}
+
+	@Test
+	public void twoCallsOfOneEntryMultiplyItsValue() {
+		// the second call consumes the entry the first one sealed
+		Tabled<Tuple1<Unifiable<Integer>>> priced = Tabling.define(args -> args.apply(x ->
+				unify(x, lval(1)).and(Weights.factor(Semirings.MIN_PLUS, 3L))));
+		Unifiable<Integer> out = lvar();
+
+		List<Tuple2<Reified<Integer>, SemiringStore>> answers = Weights.solveBounded(
+						priced.apply(Tuple.of(out)).and(priced.apply(Tuple.of(out))),
+						out, COST, BreadthFirstScheduler::new)
+				.collect(Collectors.toList());
+
+		assertThat(answers).hasSize(1);
+		assertThat(answers.get(0)._2.get(Semirings.MIN_PLUS)).isEqualTo(6L);
+	}
+
+	@Test
 	public void shortestPathByRecursiveTabling() {
 		Tabled<Tuple2<Unifiable<String>, Unifiable<String>>> path =
 				Tabling.defineRecursive(self -> args -> args.apply((x, y) ->

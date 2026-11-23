@@ -7,7 +7,6 @@ package org.clauseway.logic.solving;
 import java.util.stream.Collectors;
 import org.clauseway.functional.Exceptions;
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.ClosedSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Cont;
@@ -148,7 +147,7 @@ public final class Query {
 	 * {@code one()} as the running {@link SemiringStore} and COMPUTES the
 	 * table slot from the ring. A plain semiring cannot thread weights
 	 * through tabled calls, so its table refuses tabling; see the bounded
-	 * and closed overloads for the tabling-capable rings.
+	 * overload for the rings tabling can carry.
 	 */
 	public Query weighted(Semiring<SemiringStore> ring) {
 		return weighted(SemiringStore.table(ring), ring.one());
@@ -162,11 +161,6 @@ public final class Query {
 	/** The bounded ring this solve is weighed under, or null. */
 	BoundedSemiring<SemiringStore> bounded() {
 		return bounded;
-	}
-
-	/** {@link #weighted(Semiring)} with star tabling: values summed per sealed closure. */
-	public Query weighted(ClosedSemiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
 	}
 
 	private Query weighted(Table ringTable, SemiringStore one) {

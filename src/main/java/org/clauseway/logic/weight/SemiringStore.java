@@ -4,7 +4,6 @@ package org.clauseway.logic.weight;
 // ABOUTME: itself — the product semiring reified, so one pass computes many things.
 
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.ClosedSemiring;
 import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.logic.goals.Packaged;
@@ -69,7 +68,7 @@ public final class SemiringStore implements Packaged {
 	 */
 	public static Table table(Semiring<SemiringStore> ring) {
 		return Table.refusingTabling(
-				"weighted tabling needs solveBounded (or solveClosed); "
+				"weighted tabling needs solveBounded; "
 						+ "solve/solveEach do not thread weights through tabled calls");
 	}
 
@@ -80,11 +79,6 @@ public final class SemiringStore implements Packaged {
 				(BoundedSemiring<Object>) (BoundedSemiring<?>) product,
 				p -> p.getStores().get(SemiringStore.class).getOrElse(product.one()),
 				(p, v) -> p.putStore((SemiringStore) v));
-	}
-
-	/** A closed table: presence cell for explore, the star solved and emitted per SCC seal. */
-	public static Table table(ClosedSemiring<SemiringStore> ring) {
-		return Table.of(new Closed(ring));
 	}
 
 	/**
@@ -111,21 +105,6 @@ public final class SemiringStore implements Packaged {
 			asSemirings = asSemirings.append(ring);
 		}
 		return new BoundedProduct(asSemirings);
-	}
-
-	/**
-	 * The product as a {@link ClosedSemiring} — its star is componentwise, so it
-	 * closes cycles for a closed-but-unbounded plug (provenance, probability) that
-	 * {@code solveClosed} handles and {@code solveBounded} cannot take.
-	 */
-	public static ClosedSemiring<SemiringStore> closedProduct(ClosedSemiring<?>... rings) {
-		Array<Semiring<?>> asSemirings = Array.empty();
-		Array<ClosedSemiring<?>> closed = Array.empty();
-		for (ClosedSemiring<?> ring : rings) {
-			asSemirings = asSemirings.append(ring);
-			closed = closed.append(ring);
-		}
-		return new ClosedProduct(asSemirings, closed);
 	}
 
 	@RequiredArgsConstructor
@@ -178,28 +157,6 @@ public final class SemiringStore implements Packaged {
 	private static final class BoundedProduct extends Product implements BoundedSemiring<SemiringStore> {
 		BoundedProduct(Array<Semiring<?>> rings) {
 			super(rings);
-		}
-	}
-
-	private static final class ClosedProduct extends Product implements ClosedSemiring<SemiringStore> {
-		private final Array<ClosedSemiring<?>> closedRings;
-
-		ClosedProduct(Array<Semiring<?>> rings, Array<ClosedSemiring<?>> closedRings) {
-			super(rings);
-			this.closedRings = closedRings;
-		}
-
-		@Override
-		public SemiringStore star(SemiringStore a) {
-			LinkedHashMap<Semiring<?>, Object> m = LinkedHashMap.empty();
-			for (ClosedSemiring<?> ring : closedRings) {
-				m = m.put(ring, starEntry(ring, a));
-			}
-			return new SemiringStore(m);
-		}
-
-		private static <S> S starEntry(ClosedSemiring<S> ring, SemiringStore a) {
-			return ring.star(a.get(ring));
 		}
 	}
 

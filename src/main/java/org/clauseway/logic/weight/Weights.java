@@ -4,7 +4,6 @@ package org.clauseway.logic.weight;
 // ABOUTME: (⊗ into the running store), solve ⊕-folds the per-answer stores to a total.
 
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.ClosedSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Fiber;
@@ -69,10 +68,9 @@ public final class Weights {
 	 * Weighted solve with STREAMING tabling: tabled calls thread their weights,
 	 * the answer cell folds by ⊕, and recursion (cyclic included) terminates
 	 * because boundedness (a* = 1) makes re-derivation stationary — min-plus,
-	 * Viterbi, boolean. The sibling {@code solveClosed} (star) is the escape for
-	 * the unbounded-or-non-idempotent semirings (probability, provenance);
-	 * {@link #solveEach} without a capability is the plain non-tabling per-answer
-	 * solve. Naming the capability at the call site keeps the choice of strategy
+	 * Viterbi, boolean. A ring that is not bounded cannot thread its values
+	 * through a tabled call; {@link #solveEach} is the plain non-tabling
+	 * per-answer solve for those. Naming the capability at the call site keeps the choice of strategy
 	 * explicit. With no tabled goal the weighted table simply sits unused.
 	 *
 	 * <p>The answers are the query's distinct reading ({@code select(out)}):
@@ -85,28 +83,6 @@ public final class Weights {
 		// the query's own output folds: one row per answer, at the best value derived for it
 		return Query.of(goal).weighted(product).on(factory).select(out).rows()
 				.map(row -> Tuple.of(row.cell(out), row.value()));
-	}
-
-	/**
-	 * Weighted solve with CLOSED (star) tabling: a closed but non-idempotent (or
-	 * unbounded) semiring whose values cannot stream. Explore runs as plain
-	 * presence tabling; the real value is deferred and dropped as an exploration
-	 * fragment, then summed by the star at each sealed closure and replayed
-	 * untagged to the collector (star-tabling.md §4). A bounded semiring is a
-	 * legal argument too -- you pay O(n^3) for the degenerate a* = 1.
-	 */
-	public static <T> Stream<Tuple2<Reified<T>, SemiringStore>> solveClosed(Goal goal, Unifiable<T> out,
-			ClosedSemiring<SemiringStore> ring, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
-		Query query = Query.of(goal).weighted(ring).on(factory);
-		return Query.harvest(query.run()
-						.flatMap(s -> Constraints.reify(s, out)
-								.map(answer -> Tuple.of(answer,
-										s.getStore(SemiringStore.class),
-										s.getStores().get(Fragment.class).isDefined()))),
-				query.factory())
-				// keep only finalized (untagged) answers; exploration fragments drop
-				.filter(triple -> !triple._3)
-				.map(triple -> Tuple.of(triple._1, triple._2));
 	}
 
 	/** The per-answer pairing: reify {@code out} in-fiber, ride the world's store along. */
