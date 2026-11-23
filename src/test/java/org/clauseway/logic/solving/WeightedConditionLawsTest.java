@@ -22,29 +22,26 @@ import org.junit.Test;
 @LawsFor(WeightedCondition.class)
 public class WeightedConditionLawsTest {
 
-	private static final WeightedCondition.Ring<Residues, Long> COSTS =
-			WeightedCondition.ring(Residues.TRUE, Semirings.MIN_PLUS);
-	private static final WeightedCondition.Ring<Residues, Tuple2<Long, Long>> PAIRS =
-			WeightedCondition.ring(Residues.TRUE, MinPlusPair.RING);
+	private static final BoundedSemiring<Long> COST = Semirings.MIN_PLUS;
 
 	@AfterClass
 	public static void lawClaimsExercised() {
 		LawChecker.of(CheckedBy.class).verifyClaimsExercised(WeightedConditionLawsTest.class);
 	}
 
-	private static WeightedCondition<Residues, Long> piece(long lo, long hi, long cost) {
-		return COSTS.of(Span.factor(lo, hi), cost);
+	private static WeightedCondition<Long> piece(long lo, long hi, long cost) {
+		return WeightedCondition.of(COST, Span.factor(lo, hi), cost);
 	}
 
-	private static WeightedCondition<Residues, Tuple2<Long, Long>> pair(long lo, long hi, long first, long second) {
-		return PAIRS.of(Span.factor(lo, hi), MinPlusPair.cost(first, second));
+	private static WeightedCondition<Tuple2<Long, Long>> pair(long lo, long hi, long first, long second) {
+		return WeightedCondition.of(MinPlusPair.RING, Span.factor(lo, hi), MinPlusPair.cost(first, second));
 	}
 
-	private static List<WeightedCondition<Residues, Long>> costs() {
+	private static List<WeightedCondition<Long>> costs() {
 		return Arrays.asList(
-				COSTS.zero(),
-				COSTS.one(),
-				COSTS.of(Residues.TRUE, 4L),
+				WeightedCondition.zero(COST),
+				WeightedCondition.one(COST),
+				WeightedCondition.of(COST, Residues.TRUE, 4L),
 				piece(0L, 10L, 3L),
 				piece(0L, 10L, 0L),
 				piece(3L, 6L, 1L),
@@ -55,10 +52,10 @@ public class WeightedConditionLawsTest {
 				piece(3L, 6L, 5L).or(piece(20L, 30L, 2L)));
 	}
 
-	private static List<WeightedCondition<Residues, Tuple2<Long, Long>>> pairs() {
+	private static List<WeightedCondition<Tuple2<Long, Long>>> pairs() {
 		return Arrays.asList(
-				PAIRS.zero(),
-				PAIRS.one(),
+				WeightedCondition.zero(MinPlusPair.RING),
+				WeightedCondition.one(MinPlusPair.RING),
 				pair(0L, 10L, 5L, 1L),
 				pair(0L, 10L, 2L, 2L),
 				pair(3L, 6L, 1L, 5L),
@@ -78,15 +75,15 @@ public class WeightedConditionLawsTest {
 
 	@Test
 	public void theRingOverATotalOrderIsBounded() {
-		check(COSTS, costs());
+		check(WeightedCondition.ring(COST), costs());
 	}
 
 	@Test
 	public void theRingOverAPartialOrderIsBounded() {
-		check(PAIRS, pairs());
+		check(WeightedCondition.ring(MinPlusPair.RING), pairs());
 	}
 
-	private static <W> void check(BoundedSemiring<WeightedCondition<Residues, W>> ring, List<WeightedCondition<Residues, W>> xs) {
+	private static <W> void check(BoundedSemiring<WeightedCondition<W>> ring, List<WeightedCondition<W>> xs) {
 		SemiringLaws.check(ring, xs);
 		IdempotentSemiringLaws.check(ring, xs);
 		StarLaws.check(ring, xs);

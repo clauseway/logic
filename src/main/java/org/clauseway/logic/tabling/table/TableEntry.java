@@ -4,9 +4,9 @@ package org.clauseway.logic.tabling.table;
 // ABOUTME: production ledger (what is still working for it), behind one facade.
 
 import org.clauseway.logic.solving.Call;
+import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.fibers.interpreter.Channel;
 import org.clauseway.logic.solving.JoinMap;
-import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.WeightedCondition;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.vavr.collection.Vector;
@@ -35,14 +35,14 @@ public class TableEntry<W> {
 	 * The answer cell: KEYS-FINAL is its seal (docs/reference/table-completion.md
 	 * §5 — upward-closed, racy reads sound: a stale false prices ∞).
 	 */
-	private final Channel<JoinMap<Reified<?>, WeightedCondition<Residues, W>>> cell;
+	private final Channel<JoinMap<Reified<?>, WeightedCondition<W>>> cell;
 
 	/** The cell's ring: weighted conditions over the weight ring. */
-	private final WeightedCondition.Ring<Residues, W> semiring;
+	private final BoundedSemiring<WeightedCondition<W>> semiring;
 
-	public TableEntry(Call<?> call, WeightedCondition.Ring<Residues, W> semiring) {
+	public TableEntry(Call<?> call, BoundedSemiring<W> values) {
 		this.call = call;
-		this.semiring = semiring;
+		this.semiring = WeightedCondition.ring(values);
 		// consumers are frames awaiting the cell - growth and the seal wake
 		// them through the runtime; the call names the channel, so a strand
 		// refusal names the entry it starved at
@@ -50,7 +50,7 @@ public class TableEntry<W> {
 	}
 
 	/** The answer cell, as the channel consumers await. */
-	public Channel<JoinMap<Reified<?>, WeightedCondition<Residues, W>>> channel() {
+	public Channel<JoinMap<Reified<?>, WeightedCondition<W>>> channel() {
 		return cell;
 	}
 
@@ -64,8 +64,8 @@ public class TableEntry<W> {
 	 * region is absorbed, a subsuming one evicts — an ascent, and the wake
 	 * that goes with it.
 	 */
-	public JoinMap<Reified<?>, WeightedCondition<Residues, W>> answerDelta(Reified<?> term, WeightedCondition<Residues, W> value) {
-		return JoinMap.<Reified<?>, WeightedCondition<Residues, W>> empty(semiring).append(term, value).get();
+	public JoinMap<Reified<?>, WeightedCondition<W>> answerDelta(Reified<?> term, WeightedCondition<W> value) {
+		return JoinMap.<Reified<?>, WeightedCondition<W>> empty(semiring).append(term, value).get();
 	}
 
 	/** Answer terms in arrival order. */
@@ -74,13 +74,13 @@ public class TableEntry<W> {
 	}
 
 	/** The answers as of now - the initial snapshot a subscription starts from. */
-	public JoinMap<Reified<?>, WeightedCondition<Residues, W>> answers() {
+	public JoinMap<Reified<?>, WeightedCondition<W>> answers() {
 		return cell.read();
 	}
 
 	/** Deliverable atoms: every answer term counts the pieces of its value. */
 	public int getAnswerCount() {
-		JoinMap<Reified<?>, WeightedCondition<Residues, W>> answers = cell.read();
+		JoinMap<Reified<?>, WeightedCondition<W>> answers = cell.read();
 		int count = 0;
 		for (Reified<?> term : answers.order) {
 			count += answers.members.get(term).get().pieces().size();
