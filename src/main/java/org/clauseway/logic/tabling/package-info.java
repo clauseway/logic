@@ -9,9 +9,9 @@
  * {@code Tabling.define} and {@code Tabling.defineRecursive} produce a
  * {@link org.clauseway.logic.tabling.Tabled} relation, whose {@code apply}
  * keys the cache on the relation's identity plus the reified arguments.
- * {@link org.clauseway.logic.tabling.TablingMode} is the algorithm plugged
- * into the skeleton (how derivation values fold and when answers are
- * delivered); the table itself and its entries live in
+ * Tabling is streaming: a derivation's value folds into the answer's cell,
+ * and an answer is delivered when its value is final. The table itself and
+ * its entries live in
  * {@code org.clauseway.logic.tabling.table}, and a solve obtains one through
  * {@code org.clauseway.logic.solving.Query#tabled}. Pattern lookup for
  * sealed subsumers lives in {@code org.clauseway.logic.tabling.subsumption}.

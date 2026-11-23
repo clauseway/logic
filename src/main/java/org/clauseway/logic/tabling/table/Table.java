@@ -5,18 +5,14 @@ package org.clauseway.logic.tabling.table;
 
 import org.clauseway.logic.solving.Call;
 import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.Nothing;
-import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
-import org.clauseway.logic.tabling.TablingMode;
 import org.clauseway.logic.solving.Residues;
+import org.clauseway.logic.solving.WeightedCondition;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import org.clauseway.logic.unification.terms.Reified;
-import org.clauseway.functional.tuples.Tuple2;
 import java.util.Collection;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -29,12 +25,10 @@ import java.util.function.Function;
  * single solve: {@link org.clauseway.logic.solving.Query#root() Query.root()} seeds a fresh one into the root package's
  * store map, and all packages derived during the search share it.
  *
- * <p>The table carries the solve's {@link TablingMode}: {@code Streaming} for
- * plain and bounded-weighted tabling (fold each answer's value and hand it out
- * now), the weight package's closed mode for star tabling (explore for
- * structure, solve at seal). The shared master / consumer / park / completion
- * skeleton in {@link Tabling} calls the mode's hooks and never branches on
- * which one it is.
+ * <p>Tabling is STREAMING: each answer's value is folded into its cell and
+ * handed out by finality. The table carries the weight ring the cells fold
+ * by and the accessors of the derivation's running value; plain tabling is
+ * the ring of presence. {@link Tabling} asks the table at each step.
  *
  * <p>It is a {@link Packaged} payload — not a constraint store — so constraint
  * processing ignores it; the store map is only its transport.
@@ -53,13 +47,13 @@ public class Table implements Packaged {
 	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry<Object>>> subsumption =
 			new ConcurrentHashMap<>();
 
-	/** The algorithm: streaming vs closed/star. */
-	private final TablingMode mode;
+	/** The weight ring and the running value's accessors. */
+	private final Streaming mode;
 
 	/** Why tabling is refused under this table, or null when it is allowed. */
 	private final String tablingForbidden;
 
-	private Table(TablingMode mode, String tablingForbidden) {
+	private Table(Streaming mode, String tablingForbidden) {
 		this.mode = mode;
 		this.tablingForbidden = tablingForbidden;
 	}
@@ -72,8 +66,8 @@ public class Table implements Packaged {
 	/**
 	 * Weighted tabling: the answer cell folds by {@code semiring}, and the
 	 * accessors read and set the derivation's running value on the package.
-	 * Bounded is streaming's termination guarantee ({@code a* = 1}); an
-	 * unbounded ring belongs to the closed mode.
+	 * Bounded is streaming's termination guarantee ({@code a* = 1}); tabling
+	 * carries no ring that is not.
 	 */
 	public static Table weighted(BoundedSemiring<Object> semiring,
 			Function<Knowledge, Object> weightReader,
@@ -81,15 +75,10 @@ public class Table implements Packaged {
 		return new Table(new Streaming(semiring, weightReader, weightWriter), null);
 	}
 
-	/** A table running the given mode — the door for modes defined outside this package. */
-	public static Table of(TablingMode mode) {
-		return new Table(mode, null);
-	}
-
 	/**
 	 * A weighted solve that CANNOT thread weights through tabling — the plain
-	 * {@code solve}/{@code solveEach}, whose semiring may be non-idempotent and
-	 * non-closed. It presents as a plain table but refuses an actual tabled
+	 * {@code solve}/{@code solveEach}, whose semiring may be non-idempotent or
+	 * unbounded. It presents as a plain table but refuses an actual tabled
 	 * call, so dropped weights fail loudly instead of silently miscomputing.
 	 */
 	public static Table refusingTabling(String reason) {
@@ -103,29 +92,22 @@ public class Table implements Packaged {
 		}
 	}
 
-	// ---- the mode's per-step hooks (see TablingMode) ----
+	// ---- the per-step decisions ----
 
+	/** The anonymous master's starting package, stamped as a body. */
 	public Knowledge bodyState(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
 		return mode.bodyState(callerPkg).putStore(InBody.MARKER);
 	}
 
-	public Knowledge absorb(Knowledge unifiedPkg, TableEntry<Object> entry, Reified<?> consumedAnswer,
-			Object cellValue) {
-		return mode.absorb(unifiedPkg, entry, consumedAnswer, cellValue);
+	/** The reader's state after taking in one piece of a cached answer, at that piece's value. */
+	public Knowledge absorb(Knowledge unifiedPkg, Object pieceValue) {
+		return mode.absorb(unifiedPkg, pieceValue);
 	}
 
-	public Tuple2<Reified<?>, Object> capture(TableEntry<Object> entry, Knowledge answerPkg, Reified<?> answerTerm,
-			Residues residues) {
-		return mode.capture(entry, answerPkg, answerTerm, residues);
-	}
-
-	public List<Tuple2<Residues, Object>> pieces(Object cellValue) {
-		return mode.pieces(cellValue);
-	}
-
-	public Fiber<Nothing> caughtUp(TableEntry<Object> entry, Reader reader) {
-		return mode.caughtUp(entry, reader);
+	/** What the cell caches for an answer the body derived: its region at its running value. */
+	public WeightedCondition<Object> capture(Knowledge answerPkg, Residues residues) {
+		return mode.capture(answerPkg, residues);
 	}
 
 	// ---- entries ----
@@ -136,8 +118,7 @@ public class Table implements Packaged {
 	 */
 	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, mode.cellSemiring(),
-					value -> mode.pieces(value).size());
+			TableEntry<Object> entry = new TableEntry<>(c, mode.semiring());
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;

@@ -19,6 +19,7 @@ import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.goals.optimizer.Barrier;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Call;
+import org.clauseway.logic.solving.WeightedCondition;
 import org.clauseway.logic.tabling.table.Reader;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.logic.tabling.table.TableEntry;
@@ -253,7 +254,7 @@ public class Tabling {
 			Knowledge bodyPkg,
 			Unifiable<?> argsTerm,
 			Table table,
-			Emitter<JoinMap<Reified<?>, Object>> emit) {
+			Emitter<JoinMap<Reified<?>, WeightedCondition<Object>>> emit) {
 		return Propagation.verifiedEach(Barrier.of(goal).apply(bodyPkg)).apply(answerPkg -> {
 			// the Table transport is the canary: a goal that returned a fresh
 			// package instead of deriving from its input shed every store — the
@@ -279,12 +280,12 @@ public class Tabling {
 			return Residues.all(answerPkg, argsTerm).flatMap(answer -> {
 				// what the cell caches: the term and the value this derivation
 				// carries — caller-agnostic, since the body ran from ONE
-				Tuple2<Reified<?>, Object> cached = table.capture(entry, answerPkg, answer._1, answer._2);
+				WeightedCondition<Object> cached = table.capture(answerPkg, answer._2);
 				// production is the emit: the fold FEEDS the parked
 				// consumers as this producer's tail; a duplicate answer
 				// is an inert fold, an entailed region is absorbed —
 				// no delta, no wake
-				return emit.emit(entry.answerDelta(cached._1, cached._2));
+				return emit.emit(entry.answerDelta(answer._1, cached));
 			});
 		});
 	}
@@ -300,7 +301,7 @@ public class Tabling {
 	 * 		consumption starts from the answers as of the call; every later
 	 * 		value arrives with the wake, never polled
 	 */
-	static Fiber<Nothing> consume(TableEntry<Object> entry, Reader reader, JoinMap<Reified<?>, Object> answers) {
+	static Fiber<Nothing> consume(TableEntry<Object> entry, Reader reader, JoinMap<Reified<?>, WeightedCondition<Object>> answers) {
 		// the log walk: every ascent is one event - a fresh term, a new
 		// region, an improved fold. Inside readers take them all (the
 		// fixpoint's fuel - distributivity makes delivering each arrival
@@ -312,7 +313,7 @@ public class Tabling {
 		List<Fiber<Nothing>> deliveries = IntStream.range(reader.getCursor(), answers.logSize())
 				.mapToObj(answers::logAt)
 				.filter(arrival -> inside || answers.isTop(arrival._2))
-				.map(arrival -> deliver(entry, reader, arrival._1, arrival._2))
+				.map(arrival -> deliver(reader, arrival._1, arrival._2))
 				.collect(Collectors.toList());
 
 		// the cursor moves past every WALKED arrival, delivered or skipped —
@@ -327,18 +328,17 @@ public class Tabling {
 		// object only when knowledge grew, so identity is the predicate -
 		// upward-closed for free. The frame's ambient scope records the
 		// wait - the sleeper edge completion detection reads
-		JoinMap<Reified<?>, Object> snapshot = answers;
+		JoinMap<Reified<?>, WeightedCondition<Object>> snapshot = answers;
 		return Fiber.await(entry.channel(), v -> v != snapshot)
 				.flatMap(r -> {
-					JoinMap<Reified<?>, Object> current = r.getValue();
+					JoinMap<Reified<?>, WeightedCondition<Object>> current = r.getValue();
 					if (atEnd.getCursor() < current.logSize() || !r.isSealed()) {
 						return Fiber.defer(() -> consume(entry, atEnd, current));
 					}
 					// the seal: an outside reader now receives each term's
 					// converged fold - folds and maximality are order-
 					// invariant, so the output cannot depend on the schedule
-					return deliverSealed(entry, atEnd, current)
-							.flatMap(__ -> reader.getTable().caughtUp(entry, atEnd));
+					return deliverSealed(atEnd, current);
 				});
 	}
 
@@ -352,25 +352,23 @@ public class Tabling {
 	 * violated residue all silently fail the delivery and consumption moves
 	 * on.
 	 */
-	private static Fiber<Nothing> deliver(TableEntry<Object> entry, Reader reader,
-			Reified<?> term, Object value) {
+	private static Fiber<Nothing> deliver(Reader reader, Reified<?> term, WeightedCondition<Object> value) {
 		// a value delivers per piece: each piece is one branch, its region
 		// restated onto that delivery's fresh vars and its own value
 		// absorbed; regions are disjuncts, so they fork like any other
 		// alternatives
-		return Fiber.fork(reader.getTable().pieces(value).stream()
-				.map(piece -> deliverAtom(entry, reader, term, piece._1, piece._2))
+		return Fiber.fork(value.pieces().toJavaStream()
+				.map(piece -> deliverAtom(reader, term, piece._1, piece._2))
 				.collect(Collectors.toList()));
 	}
 
-	private static Fiber<Nothing> deliverAtom(TableEntry<Object> entry, Reader reader,
-			Reified<?> term, Residues residues, Object cellValue) {
+	private static Fiber<Nothing> deliverAtom(Reader reader, Reified<?> term, Residues residues,
+			Object pieceValue) {
 		Fiber.Fn<Knowledge, Nothing> k = reader.getContinuation();
 		return Residues.restate(term, residues, reader.getArgsTerm())
 				.apply(reader.getPkg())
-				// streaming ⊗s the cell value in; closed records the loop
-				.apply(constrainedPkg -> k.apply(reader.getTable().absorb(constrainedPkg,
-						entry, term, cellValue)));
+				// the piece's value is multiplied into the reader's running value
+				.apply(constrainedPkg -> k.apply(reader.getTable().absorb(constrainedPkg, pieceValue)));
 	}
 
 	/**
@@ -380,15 +378,15 @@ public class Tabling {
 	 * nothing could have moved them since). Inside-a-body readers already
 	 * streamed every ascent as fuel.
 	 */
-	private static Fiber<Nothing> deliverSealed(TableEntry<Object> entry, Reader reader,
-			JoinMap<Reified<?>, Object> answers) {
+	private static Fiber<Nothing> deliverSealed(Reader reader,
+			JoinMap<Reified<?>, WeightedCondition<Object>> answers) {
 		if (reader.isInside()) {
 			return Fiber.done(Nothing.nothing());
 		}
 		return Fiber.fork(IntStream.range(0, answers.size())
 				.mapToObj(answers::get)
 				.filter(answer -> !answers.isTop(answer._2))
-				.map(answer -> deliver(entry, reader, answer._1, answer._2))
+				.map(answer -> deliver(reader, answer._1, answer._2))
 				.collect(Collectors.toList()));
 	}
 
