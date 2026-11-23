@@ -3,6 +3,8 @@ package org.clauseway.logic.solving;
 // ABOUTME: A cell value that carries a bounded value per proven region: pieces kept
 // ABOUTME: in one normal form, so equal knowledge is an equal value.
 
+import java.util.stream.Stream;
+import org.clauseway.functional.Exceptions;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semilattice;
 import org.clauseway.vavr.Tuple;
@@ -129,23 +131,23 @@ public final class WeightedCondition<W> implements Semilattice<WeightedCondition
 				: pieces.append(Tuple.of(region, value));
 		Vector<Tuple2<Residues, W>> kept = Vector.empty();
 		for (Tuple2<Residues, W> piece : grown) {
-			if (!narrower(piece._1, region)) {
+			if (narrower(piece._1, region)) {
+				// a narrower piece lies inside the arrival's region, so it takes the arrival in
+				W inside = semiring.plus(piece._2, arriving);
+				if (!inside.equals(sumOfSubsumers(grown, piece._1))) {
+					kept = kept.append(Tuple.of(piece._1, inside));
+				}
+			} else {
 				kept = kept.append(piece);
-				continue;
-			}
-			// a narrower piece lies inside the arrival's region, so it takes the arrival in
-			W inside = semiring.plus(piece._2, arriving);
-			if (!inside.equals(sumOfSubsumers(grown, piece._1))) {
-				kept = kept.append(Tuple.of(piece._1, inside));
 			}
 		}
 		return new WeightedCondition<>(semiring, kept);
 	}
 
 	/** The ⊕ of the values of every piece strictly wider than {@code region}. */
-	private W sumOfSubsumers(Vector<Tuple2<Residues, W>> among, Residues region) {
-		return among.toJavaStream()
-				.filter(wider -> narrower(region, wider._1))
+	private W sumOfSubsumers(Vector<Tuple2<Residues, W>> candidates, Residues region) {
+		return candidates.toJavaStream()
+				.filter(candidate -> narrower(region, candidate._1))
 				.map(Tuple2::_2)
 				.reduce(semiring.zero(), semiring::plus);
 	}
