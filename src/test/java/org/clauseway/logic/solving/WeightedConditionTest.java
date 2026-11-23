@@ -16,6 +16,12 @@ import org.junit.Test;
 public class WeightedConditionTest {
 
 	private static final BoundedSemiring<Long> COST = Semirings.MIN_PLUS;
+	private static final WeightedCondition.Ring<Residues, Long> COSTS =
+			WeightedCondition.ring(Residues.TRUE, COST);
+	private static final WeightedCondition.Ring<Residues, Tuple2<Long, Long>> PAIRS =
+			WeightedCondition.ring(Residues.TRUE, MinPlusPair.RING);
+	private static final WeightedCondition.Ring<Residues, Boolean> PRESENT =
+			WeightedCondition.ring(Residues.TRUE, Semirings.BOOLEAN);
 
 	private static final Residues WIDE = Span.factor(0L, 10L);
 	private static final Residues NARROW = Span.factor(3L, 6L);
@@ -23,12 +29,12 @@ public class WeightedConditionTest {
 	private static final Residues LEFT = Span.factor(0L, 6L);
 	private static final Residues RIGHT = Span.factor(3L, 10L);
 
-	private static WeightedCondition<Long> piece(Residues region, long cost) {
-		return WeightedCondition.of(COST, region, cost);
+	private static WeightedCondition<Residues, Long> piece(Residues region, long cost) {
+		return COSTS.of(region, cost);
 	}
 
-	private static WeightedCondition<Tuple2<Long, Long>> pair(Residues region, long first, long second) {
-		return WeightedCondition.of(MinPlusPair.RING, region, MinPlusPair.cost(first, second));
+	private static WeightedCondition<Residues, Tuple2<Long, Long>> pair(Residues region, long first, long second) {
+		return PAIRS.of(region, MinPlusPair.cost(first, second));
 	}
 
 	@Test
@@ -39,7 +45,7 @@ public class WeightedConditionTest {
 
 	@Test
 	public void theTrueRegionAtValueOneIsOne() {
-		assertThat(piece(Residues.TRUE, 0L)).isEqualTo(WeightedCondition.one(COST));
+		assertThat(piece(Residues.TRUE, 0L)).isEqualTo(COSTS.one());
 		assertThat(piece(Residues.TRUE, 0L).isOne()).isTrue();
 		assertThat(piece(Residues.TRUE, 300L).isOne()).isFalse();
 		assertThat(piece(NARROW, 0L).isOne()).isFalse();
@@ -47,7 +53,7 @@ public class WeightedConditionTest {
 
 	@Test
 	public void aPieceAtValueZeroIsAbsent() {
-		assertThat(piece(NARROW, COST.zero())).isEqualTo(WeightedCondition.zero(COST));
+		assertThat(piece(NARROW, COST.zero())).isEqualTo(COSTS.zero());
 	}
 
 	@Test
@@ -57,7 +63,7 @@ public class WeightedConditionTest {
 
 	@Test
 	public void aNarrowerPieceThatIsNoBetterIsAbsorbed() {
-		WeightedCondition<Long> wide = piece(WIDE, 250L);
+		WeightedCondition<Residues, Long> wide = piece(WIDE, 250L);
 
 		assertThat(wide.or(piece(NARROW, 300L))).isSameAs(wide);
 		assertThat(wide.or(piece(NARROW, 250L))).isSameAs(wide);
@@ -78,7 +84,7 @@ public class WeightedConditionTest {
 
 	@Test
 	public void aBetterValueForARegionEvictsWhatItNowCovers() {
-		WeightedCondition<Long> both = piece(WIDE, 300L).or(piece(NARROW, 250L));
+		WeightedCondition<Residues, Long> both = piece(WIDE, 300L).or(piece(NARROW, 250L));
 
 		assertThat(both.or(piece(WIDE, 200L))).isEqualTo(piece(WIDE, 200L));
 	}
@@ -98,7 +104,7 @@ public class WeightedConditionTest {
 
 	@Test
 	public void oneAbsorbsEverything() {
-		WeightedCondition<Long> one = WeightedCondition.one(COST);
+		WeightedCondition<Residues, Long> one = COSTS.one();
 
 		assertThat(piece(NARROW, 300L).or(piece(APART, 250L)).or(one)).isEqualTo(one);
 		assertThat(one.or(piece(NARROW, 300L))).isSameAs(one);
@@ -108,7 +114,7 @@ public class WeightedConditionTest {
 	@SuppressWarnings("unchecked")
 	public void aNarrowerPieceCarriesTheValueOfThePiecesAroundIt() {
 		// inside [3,6] both costs are on offer: (1,5) from the piece, (5,1) from around it
-		WeightedCondition<Tuple2<Long, Long>> grown = pair(NARROW, 1L, 5L).or(pair(WIDE, 5L, 1L));
+		WeightedCondition<Residues, Tuple2<Long, Long>> grown = pair(NARROW, 1L, 5L).or(pair(WIDE, 5L, 1L));
 
 		assertThat(grown.pieces()).containsExactly(
 				Tuple.of(NARROW, MinPlusPair.cost(1L, 1L)),
@@ -119,7 +125,7 @@ public class WeightedConditionTest {
 	@Test
 	public void aPieceIsAbsorbedByWiderPiecesTogether() {
 		// [3,6] lies in both [0,6] and [3,10]; neither covers its value alone, the two do
-		WeightedCondition<Tuple2<Long, Long>> around = pair(LEFT, 1L, 5L).or(pair(RIGHT, 5L, 1L));
+		WeightedCondition<Residues, Tuple2<Long, Long>> around = pair(LEFT, 1L, 5L).or(pair(RIGHT, 5L, 1L));
 
 		assertThat(around.or(pair(NARROW, 1L, 1L))).isSameAs(around);
 		assertThat(around.or(pair(NARROW, 0L, 1L)).pieces()).hasSize(3);
@@ -132,8 +138,8 @@ public class WeightedConditionTest {
 
 	@Test
 	public void oneIsTheProductIdentityAndZeroAnnihilates() {
-		WeightedCondition<Long> one = WeightedCondition.one(COST);
-		WeightedCondition<Long> zero = WeightedCondition.zero(COST);
+		WeightedCondition<Residues, Long> one = COSTS.one();
+		WeightedCondition<Residues, Long> zero = COSTS.zero();
 
 		assertThat(piece(NARROW, 300L).and(one)).isEqualTo(piece(NARROW, 300L));
 		assertThat(one.and(piece(NARROW, 300L))).isEqualTo(piece(NARROW, 300L));
@@ -162,15 +168,15 @@ public class WeightedConditionTest {
 	}
 
 	/** The condition as pieces that are each simply present. */
-	private static WeightedCondition<Boolean> present(Condition condition) {
-		WeightedCondition<Boolean> result = WeightedCondition.zero(Semirings.BOOLEAN);
+	private static WeightedCondition<Residues, Boolean> present(Condition condition) {
+		WeightedCondition<Residues, Boolean> result = PRESENT.zero();
 		for (Residues conjunct : condition.conjuncts()) {
-			result = result.or(WeightedCondition.of(Semirings.BOOLEAN, conjunct, true));
+			result = result.or(PRESENT.of(conjunct, true));
 		}
 		return result;
 	}
 
-	private static List<Residues> regions(WeightedCondition<Boolean> weighted) {
+	private static List<Residues> regions(WeightedCondition<Residues, Boolean> weighted) {
 		return weighted.pieces().map(piece -> piece._1).toJavaList();
 	}
 }

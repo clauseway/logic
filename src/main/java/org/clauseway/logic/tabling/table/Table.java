@@ -55,6 +55,8 @@ public class Table implements Packaged {
 
 	/** The weight ring: the value a derivation carries and a piece holds. */
 	private final BoundedSemiring<Object> semiring;
+	/** The cells' ring: each region an answer holds in, with its value in the weight ring. */
+	private final WeightedCondition.Ring<Residues, Object> cells;
 	private final Function<Knowledge, Object> weightReader;
 	private final BiFunction<Knowledge, Object, Knowledge> weightWriter;
 
@@ -66,6 +68,7 @@ public class Table implements Packaged {
 			BiFunction<Knowledge, Object, Knowledge> weightWriter,
 			String tablingForbidden) {
 		this.semiring = semiring;
+		this.cells = WeightedCondition.ring(Residues.TRUE, semiring);
 		this.weightReader = weightReader;
 		this.weightWriter = weightWriter;
 		this.tablingForbidden = tablingForbidden;
@@ -138,8 +141,8 @@ public class Table implements Packaged {
 	 * derivation is one piece, the region it holds in at the running value
 	 * it carries; a ground answer at the ring's 1 is the cell's 1.
 	 */
-	public WeightedCondition<Object> capture(Knowledge answerPkg, Residues residues) {
-		return WeightedCondition.of(semiring, residues, weightReader.apply(answerPkg));
+	public WeightedCondition<Residues, Object> capture(Knowledge answerPkg, Residues residues) {
+		return cells.of(residues, weightReader.apply(answerPkg));
 	}
 
 	// ---- entries ----
@@ -150,7 +153,7 @@ public class Table implements Packaged {
 	 */
 	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, semiring);
+			TableEntry<Object> entry = new TableEntry<>(c, cells);
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;
