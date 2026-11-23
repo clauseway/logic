@@ -12,6 +12,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.logic.constraints.Constrained;
 import org.clauseway.logic.constraints.store.Atom;
@@ -19,7 +20,10 @@ import org.clauseway.logic.unification.MiniKanren;
 import org.clauseway.logic.unification.terms.Name;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Unifiable;
+import org.clauseway.logic.weight.SemiringStore;
+import org.clauseway.vavr.Tuple2;
 import org.clauseway.vavr.collection.List;
+import org.clauseway.vavr.collection.Vector;
 
 /**
  * One row of a {@link Selection}: the selected variables' cells from one
@@ -44,6 +48,8 @@ public final class Row {
 	private final java.util.List<Unifiable<?>> keys;
 	private final java.util.List<String> names;
 	private final Answer<Unifiable<?>> answer;
+	/** The answer's regions with the value each holds at; empty when the solve was not weighed. */
+	private final Vector<Tuple2<Residues, SemiringStore>> pieces;
 
 	/**
 	 * The value at {@code key}: the gate into Java. Refuses a cell that is
@@ -130,13 +136,18 @@ public final class Row {
 
 	/** The condition as the row states it: its witnesses bound once, existentially, outside the whole condition. */
 	private String rendered(Condition condition) {
+		return quantifier(condition) + condition;
+	}
+
+	/** The witnesses bound existentially, as a prefix; empty when there are none. */
+	private String quantifier(Condition condition) {
 		Set<Name<?>> witnesses = witnesses(condition);
 		if (witnesses.isEmpty()) {
-			return condition.toString();
+			return "";
 		}
 		return witnesses.stream()
 				.map(Object::toString)
-				.collect(Collectors.joining(",", "∃", ". ")) + condition;
+				.collect(Collectors.joining(",", "∃", ". "));
 	}
 
 	/** The cell under the one region's residuals that mention a name in it; the cell alone when none does. */
@@ -174,6 +185,29 @@ public final class Row {
 		return this;
 	}
 
+	/**
+	 * The value this row holds at, whole. Refuses a row of a solve that
+	 * carried no value to its output, and a row whose regions hold at
+	 * different values, where no one value is the row's.
+	 */
+	public SemiringStore value() {
+		if (pieces.isEmpty()) {
+			throw new IllegalStateException("no value: " + this
+					+ " — a row states a value under all(), or under a bounded ring");
+		}
+		SemiringStore first = pieces.get(0)._2;
+		if (!pieces.forAll(piece -> piece._2.equals(first))) {
+			throw new IllegalStateException("holds at different values in different regions: " + this
+					+ " — a value needs a row that holds at one");
+		}
+		return first;
+	}
+
+	/** {@link #value()} as {@code ring} accumulated it. */
+	public <S> S value(Semiring<S> ring) {
+		return value().get(ring);
+	}
+
 	public Condition getCondition() {
 		return answer.getCondition();
 	}
@@ -193,6 +227,15 @@ public final class Row {
 				.mapToObj(at -> names.get(at) + ": " + slot(at))
 				.collect(Collectors.joining(", ", "(", ")"));
 		Condition condition = answer.getCondition();
-		return condition.isOne() ? cells : cells + " : " + rendered(condition);
+		if (pieces.isEmpty()) {
+			return condition.isOne() ? cells : cells + " : " + rendered(condition);
+		}
+		if (condition.isOne() && pieces.size() == 1) {
+			return cells + " @ " + pieces.get(0)._2;
+		}
+		// each region with the value it holds at, the witnesses bound once in front
+		return cells + " : " + quantifier(condition) + pieces
+				.map(piece -> Condition.of(piece._1) + " @ " + piece._2)
+				.mkString(" ∨ ");
 	}
 }

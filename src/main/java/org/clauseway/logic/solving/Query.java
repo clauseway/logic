@@ -71,6 +71,8 @@ public final class Query {
 	private final Knowledge from;
 	private final Table table;
 	private final Table ringTable;
+	/** The ring a weighted solve folds by when it is bounded, else null: the distinct reading folds values under it. */
+	private final BoundedSemiring<SemiringStore> bounded;
 	private final Function<Fiber<Nothing>, Scheduler<Nothing>> driver;
 	private final ScopeProfiler profiler;
 	private final Optimizer optimizer;
@@ -84,7 +86,7 @@ public final class Query {
 	}
 
 	public static Query of(Goal goal) {
-		return new Query(goal, null, null, null, null, null, null, List.empty());
+		return new Query(goal, null, null, null, null, null, null, null, List.empty());
 	}
 
 	/** Root injection: start from existing knowledge instead of empty. */
@@ -154,7 +156,12 @@ public final class Query {
 
 	/** {@link #weighted(Semiring)} with streaming tabling: cells fold by the bounded ring. */
 	public Query weighted(BoundedSemiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
+		return weighted(SemiringStore.table(ring), ring.one()).withBounded(ring);
+	}
+
+	/** The bounded ring this solve is weighed under, or null. */
+	BoundedSemiring<SemiringStore> bounded() {
+		return bounded;
 	}
 
 	/** {@link #weighted(Semiring)} with star tabling: values summed per sealed closure. */

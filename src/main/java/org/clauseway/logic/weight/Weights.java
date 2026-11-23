@@ -74,10 +74,17 @@ public final class Weights {
 	 * {@link #solveEach} without a capability is the plain non-tabling per-answer
 	 * solve. Naming the capability at the call site keeps the choice of strategy
 	 * explicit. With no tabled goal the weighted table simply sits unused.
+	 *
+	 * <p>The answers are the query's distinct reading ({@code select(out)}):
+	 * one per answer term, at the ⊕ of every value derived for it. A value
+	 * below the ring's 1 is final only when the search ends, so the stream is
+	 * computed at the call.
 	 */
 	public static <T> Stream<Tuple2<Reified<T>, SemiringStore>> solveBounded(Goal goal, Unifiable<T> out,
 			BoundedSemiring<SemiringStore> product, Function<Fiber<Nothing>, Scheduler<Nothing>> factory) {
-		return each(Query.of(goal).weighted(product).on(factory), out);
+		// the query's own output folds: one row per answer, at the best value derived for it
+		return Query.of(goal).weighted(product).on(factory).select(out).rows()
+				.map(row -> Tuple.of(row.cell(out), row.value()));
 	}
 
 	/**
