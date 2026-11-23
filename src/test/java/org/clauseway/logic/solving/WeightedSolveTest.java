@@ -1,4 +1,4 @@
-package org.clauseway.logic.weight;
+package org.clauseway.logic.solving;
 
 // ABOUTME: Weighted inference without tabling: factor multiplies along a derivation,
 // ABOUTME: and the derivation reading streams each branch with its own value, lazily.
@@ -48,9 +48,9 @@ public class WeightedSolveTest {
 		Unifiable<String> mid = lvar();
 
 		Goal viaB = unify(mid, lval("B"))
-				.and(Weights.factor(COST, 1L)).and(Weights.factor(COST, 5L));
+				.and(COST.factor(1L)).and(COST.factor(5L));
 		Goal viaC = unify(mid, lval("C"))
-				.and(Weights.factor(COST, 2L)).and(Weights.factor(COST, 2L));
+				.and(COST.factor(2L)).and(COST.factor(2L));
 
 		List<Row> rows = Query.of(viaB.or(viaC)).weighted(COST).select(mid).all().rows()
 				.collect(Collectors.toList());
@@ -75,7 +75,7 @@ public class WeightedSolveTest {
 		Unifiable<LList<Integer>> x = lvar();
 		Unifiable<LList<Integer>> res = lvar();
 
-		List<Row> first = Query.of(Logic.appendo(lst, x, res).and(Weights.factor(COST, 1L)))
+		List<Row> first = Query.of(Logic.appendo(lst, x, res).and(COST.factor(1L)))
 				.weighted(COST).select(res).all().rows()
 				.limit(5)
 				.collect(Collectors.toList());

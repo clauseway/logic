@@ -4,6 +4,9 @@ package org.clauseway.logic.solving;
 // ABOUTME: bounded semiring that says how its values combine.
 
 import org.clauseway.functional.algebra.BoundedSemiring;
+import org.clauseway.functional.fibers.Cont;
+import org.clauseway.logic.goals.Goal;
+import org.clauseway.logic.goals.optimizer.Bounded;
 import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -31,6 +34,21 @@ public final class Measure<S> {
 
 	public static <S> Measure<S> of(Class<?> namespace, String name, BoundedSemiring<S> ring) {
 		return new Measure<>(namespace, name, ring);
+	}
+
+	/**
+	 * A goal that succeeds once, multiplying {@code weight} into this
+	 * measure's running value in the ambient {@link Measures}. ⊗ = along a
+	 * derivation; because the package is immutable, branches carry independent
+	 * values. Inert when the query computes no value for this measure: a rule
+	 * states what it knows, the query decides what to compute.
+	 */
+	public Goal factor(S weight) {
+		return Bounded.of(1, Goal.goal(s -> Cont.just(
+						s.updateStore(Measures.class, measures -> measures.holds(this)
+								? measures.with(this, ring.times(measures.get(this), weight))
+								: measures)))
+				.named("factor"));
 	}
 
 	@Override

@@ -15,7 +15,6 @@ import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Unifiable;
-import org.clauseway.logic.weight.Weights;
 import org.junit.Test;
 
 public class MeasuresTest {
@@ -71,7 +70,7 @@ public class MeasuresTest {
 	@Test
 	public void aFactorForAMeasureTheQueryDidNotAskForIsInert() {
 		Unifiable<Integer> x = lvar();
-		Goal goal = unify(x, lval(1)).and(Weights.factor(COST, 5L)).and(Weights.factor(TIME, 9L));
+		Goal goal = unify(x, lval(1)).and(COST.factor(5L)).and(TIME.factor(9L));
 
 		List<Long> costs = Query.of(goal).weighted(COST).select(x).rows()
 				.map(row -> row.value(COST))

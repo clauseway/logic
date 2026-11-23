@@ -20,7 +20,6 @@ import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.tabling.Tabled;
 import org.clauseway.logic.tabling.Tabling;
 import org.clauseway.logic.unification.terms.Unifiable;
-import org.clauseway.logic.weight.Weights;
 import org.junit.Test;
 
 public class WeightedSelectionTest {
@@ -30,12 +29,12 @@ public class WeightedSelectionTest {
 
 	/** x is `value`, proven at `cost` and `time`. */
 	private static Goal is(Unifiable<Integer> x, int value, long cost, long time) {
-		return unify(x, lval(value)).and(Weights.factor(COST, cost)).and(Weights.factor(TIME, time));
+		return unify(x, lval(value)).and(COST.factor(cost)).and(TIME.factor(time));
 	}
 
 	/** A region of x with the cost of proving it. */
 	private static Goal within(Unifiable<Integer> x, long cost, Integer... values) {
-		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(COST, cost));
+		return FiniteDomain.dom(x, Ints.enumerated(values)).and(COST.factor(cost));
 	}
 
 	private static List<String> rendered(Selection<Row> selection) {

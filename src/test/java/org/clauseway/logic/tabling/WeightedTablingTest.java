@@ -1,4 +1,4 @@
-package org.clauseway.logic.weight;
+package org.clauseway.logic.tabling;
 
 // ABOUTME: Semiring tabling end to end: a recursive tabled path relation under
 // ABOUTME: min-plus computes shortest costs — the answer cell folds by ⊕(min).
@@ -36,15 +36,15 @@ public class WeightedTablingTest {
 
 	// a weighted graph: a→b(1), b→d(5), a→c(2), c→d(2)
 	private static Goal edge(Unifiable<String> x, Unifiable<String> y) {
-		return unify(x, lval("a")).and(unify(y, lval("b"))).and(Weights.factor(COST, 1L))
-				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(Weights.factor(COST, 5L)))
-				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(Weights.factor(COST, 2L)))
-				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(COST, 2L)));
+		return unify(x, lval("a")).and(unify(y, lval("b"))).and(COST.factor(1L))
+				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(COST.factor(5L)))
+				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(COST.factor(2L)))
+				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(COST.factor(2L)));
 	}
 
 	/** A region of x with the cost of proving it. */
 	private static Goal within(Unifiable<Integer> x, long cost, Integer... values) {
-		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(COST, cost));
+		return FiniteDomain.dom(x, Ints.enumerated(values)).and(COST.factor(cost));
 	}
 
 	/** Every derivation's cost for each value of 1..3 the tabled goal admits, costs sorted. */
@@ -93,7 +93,7 @@ public class WeightedTablingTest {
 				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
 		Tabled<Tuple1<Unifiable<Integer>>> onward =
 				Tabling.define(args -> args.apply(x ->
-						constrained.apply(Tuple.of(x)).and(Weights.factor(COST, 2L))));
+						constrained.apply(Tuple.of(x)).and(COST.factor(2L))));
 
 		assertThat(costsByValue(out -> onward.apply(Tuple.of(out))))
 				.containsExactly(entry(1, asList(7L)), entry(2, asList(3L, 7L)), entry(3, asList(3L, 7L)));
@@ -116,7 +116,7 @@ public class WeightedTablingTest {
 	public void twoCallsOfOneEntryMultiplyItsValue() {
 		// the second call consumes the entry the first one sealed
 		Tabled<Tuple1<Unifiable<Integer>>> priced = Tabling.define(args -> args.apply(x ->
-				unify(x, lval(1)).and(Weights.factor(COST, 3L))));
+				unify(x, lval(1)).and(COST.factor(3L))));
 		Unifiable<Integer> out = lvar();
 
 		List<Row> rows = Query.of(priced.apply(Tuple.of(out)).and(priced.apply(Tuple.of(out))))

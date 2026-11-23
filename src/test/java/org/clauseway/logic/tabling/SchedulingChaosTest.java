@@ -19,7 +19,6 @@ import org.clauseway.logic.finitedomain.Ints;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.solving.Measure;
-import org.clauseway.logic.weight.Weights;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple1;
@@ -92,10 +91,10 @@ public class SchedulingChaosTest {
 
 	/** The WeightedTablingTest graph: a→b(1), b→d(5), a→c(2), c→d(2). */
 	private static Goal edge(Unifiable<String> x, Unifiable<String> y) {
-		return unify(x, lval("a")).and(unify(y, lval("b"))).and(Weights.factor(COST, 1L))
-				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(Weights.factor(COST, 5L)))
-				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(Weights.factor(COST, 2L)))
-				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(COST, 2L)));
+		return unify(x, lval("a")).and(unify(y, lval("b"))).and(COST.factor(1L))
+				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(COST.factor(5L)))
+				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(COST.factor(2L)))
+				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(COST.factor(2L)));
 	}
 
 	@Test
