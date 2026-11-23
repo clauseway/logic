@@ -49,7 +49,7 @@ public class WeightedTablingTest {
 		return FiniteDomain.dom(x, Ints.enumerated(values)).and(Weights.factor(Semirings.MIN_PLUS, cost));
 	}
 
-	/** The costs the query states for each value of 1..3 the tabled goal admits, sorted. */
+	/** Every world's cost for each value of 1..3 the tabled goal admits, costs sorted. */
 	private static Map<Integer, List<Long>> costsByValue(Function<Unifiable<Integer>, Goal> tabled) {
 		Unifiable<Integer> out = lvar();
 		Goal labelled = tabled.apply(out)
@@ -77,7 +77,7 @@ public class WeightedTablingTest {
 				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
 
 		assertThat(costsByValue(out -> constrained.apply(Tuple.of(out))))
-				.containsExactly(entry(1, asList(5L)), entry(2, asList(1L)), entry(3, asList(1L)));
+				.containsExactly(entry(1, asList(5L)), entry(2, asList(1L, 5L)), entry(3, asList(1L, 5L)));
 	}
 
 	@Test
@@ -98,7 +98,7 @@ public class WeightedTablingTest {
 						constrained.apply(Tuple.of(x)).and(Weights.factor(Semirings.MIN_PLUS, 2L))));
 
 		assertThat(costsByValue(out -> onward.apply(Tuple.of(out))))
-				.containsExactly(entry(1, asList(7L)), entry(2, asList(3L)), entry(3, asList(3L)));
+				.containsExactly(entry(1, asList(7L)), entry(2, asList(3L, 7L)), entry(3, asList(3L, 7L)));
 	}
 
 	@Test

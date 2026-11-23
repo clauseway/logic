@@ -49,7 +49,7 @@ public final class SemiringStore implements Packaged {
 
 	@Override
 	public String toString() {
-		return values.values().mkString("[", ", ", "]");
+		return values.values().toString();
 	}
 
 	/**
