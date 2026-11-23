@@ -36,7 +36,8 @@ import org.clauseway.vavr.collection.List;
  * that ships rows onward. The row renders whole, shaped as the select
  * named it: {@code (name: cell, ...)}, under the residuals when there are
  * any, with the names the select did not name bound once, existentially,
- * in front of them — the witnesses the answer carries.
+ * in front of them — the witnesses the answer carries. A row of a weighted
+ * query states its values after the cells, read one by one with {@link #value}.
  */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class Row {
@@ -178,6 +179,21 @@ public final class Row {
 		return answer.getCondition();
 	}
 
+	/**
+	 * The best value of {@code measure} for this row. Refuses a measure the
+	 * query did not compute, and a row whose regions hold at different
+	 * values: no one value is true of it.
+	 */
+	public <S> S value(Measure<S> measure) {
+		List<S> values = answer.getCondition().pieces().toList().map(piece -> piece._2.get(measure)).distinct();
+		if (values.size() != 1) {
+			throw new IllegalStateException("no one value of " + measure + " holds for " + this
+					+ " — its regions hold at different values; read them from getCondition(),"
+					+ " or select a row that is ground");
+		}
+		return values.head();
+	}
+
 	/** The row as the seam artifact, whole. */
 	public Answer<Unifiable<?>> answer() {
 		return answer;
@@ -193,6 +209,8 @@ public final class Row {
 				.mapToObj(at -> names.get(at) + ": " + slot(at))
 				.collect(Collectors.joining(", ", "(", ")"));
 		Condition condition = answer.getCondition();
-		return condition.isOne() ? cells : cells + " : " + rendered(condition);
+		return condition.isUnconditional()
+				? cells + Condition.stated(condition.pieces().get(0)._2)
+				: cells + " : " + rendered(condition);
 	}
 }

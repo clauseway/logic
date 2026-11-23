@@ -69,6 +69,7 @@ public final class Query {
 	private final Knowledge from;
 	private final Table table;
 	private final Table ringTable;
+	private final BoundedSemiring<Measures> product;
 	private final Function<Fiber<Nothing>, Scheduler<Nothing>> driver;
 	private final ScopeProfiler profiler;
 	private final Optimizer optimizer;
@@ -82,7 +83,7 @@ public final class Query {
 	}
 
 	public static Query of(Goal goal) {
-		return new Query(goal, null, null, null, null, null, null, List.empty());
+		return new Query(goal, null, null, null, null, null, null, null, List.empty());
 	}
 
 	/** Root injection: start from existing knowledge instead of empty. */
@@ -152,7 +153,23 @@ public final class Query {
 
 	/** {@link #weighted(Semiring)} with streaming tabling: cells fold by the bounded ring. */
 	public Query weighted(BoundedSemiring<Measures> ring) {
-		return weighted(Measures.table(ring), ring.one());
+		return weighted(Measures.table(ring), ring.one()).withProduct(ring);
+	}
+
+	/**
+	 * The values the solve computes: every factor stated for one of these
+	 * measures is multiplied along its derivation, tabled calls included,
+	 * and each row of a {@link #select} states the best value of its
+	 * answer. A factor for a measure not named here is inert.
+	 */
+	public Query weighted(Measure<?> measure, Measure<?>... measures) {
+		return weighted(Measures.boundedProduct(Stream.concat(
+				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new)));
+	}
+
+	/** The product the answers' values fold by; presence alone when nothing is weighed. */
+	BoundedSemiring<Measures> product() {
+		return product != null ? product : Measures.PRESENCE;
 	}
 
 	private Query weighted(Table ringTable, Measures one) {

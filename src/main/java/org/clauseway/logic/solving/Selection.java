@@ -35,7 +35,8 @@ import lombok.RequiredArgsConstructor;
  * guard them. {@link #raw()}: capture the REGION each derivation denotes,
  * labelling deferred — the produce seam's reading (caches, data planes).</li>
  * <li>MULTIPLICITY — {@code distinct} (default): alpha-equal images fold
- * into one row, conditions joined by ⊕. {@link #all()}: one row per
+ * into one row, conditions joined by ⊕, so a row states the best value of
+ * its answer. {@link #all()}: one row per
  * derivation, duplicates included — the derivation view, streamed lazily.</li>
  * </ul>
  *
@@ -85,7 +86,7 @@ public final class Selection<D> {
 		}
 		try (Stream<Answer<Unifiable<?>>> all = Query.harvest(answers, query.factory())) {
 			JoinMap<Reified<?>, Condition> folded = all.reduce(
-					JoinMap.empty(Condition.RING),
+					JoinMap.empty(Condition.ring(query.product())),
 					(map, a) -> map.append(a.getReified(), a.getCondition()).getOrElse(map),
 					Exceptions.throwingBiOp(UnsupportedOperationException::new));
 			return IntStream.range(0, folded.size())

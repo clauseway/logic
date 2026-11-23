@@ -87,6 +87,9 @@ public final class Condition implements Semilattice<Condition> {
 
 	/** One derivation: its region and its value. A value of 0 is no piece. */
 	public static Condition of(BoundedSemiring<Measures> semiring, Residues region, Measures value) {
+		if (semiring == Measures.PRESENCE && region.isTrue() && value.equals(semiring.one())) {
+			return ONE;
+		}
 		return zero(semiring).orPiece(region, value);
 	}
 
@@ -119,6 +122,11 @@ public final class Condition implements Semilattice<Condition> {
 	public boolean isOne() {
 		return pieces.size() == 1 && pieces.get(0)._1.isTrue()
 				&& pieces.get(0)._2.equals(semiring.one());
+	}
+
+	/** One piece that holds everywhere: the answer is ground, whatever its value. */
+	public boolean isUnconditional() {
+		return pieces.size() == 1 && pieces.get(0)._1.isTrue();
 	}
 
 	/** The regions with their values, in arrival order. */
@@ -242,15 +250,17 @@ public final class Condition implements Semilattice<Condition> {
 		return members.hashCode();
 	}
 
-	/** Regions as their sorted atoms; a piece states its value when the product computes one. */
+	/** Regions as their sorted atoms, each with the values it holds at when any are computed. */
 	@Override
 	public String toString() {
-		if (semiring == Measures.PRESENCE) {
-			return isOne() ? "1" : pieces.isEmpty() ? "0" : pieces.map(piece -> atoms(piece._1)).mkString(" ∨ ");
-		}
 		return pieces.isEmpty() ? "0" : pieces
-				.map(piece -> (piece._1.isTrue() ? "true" : piece._1.toString()) + " : " + piece._2)
+				.map(piece -> (piece._1.isTrue() ? "1" : atoms(piece._1)) + stated(piece._2))
 				.mkString(" ∨ ");
+	}
+
+	/** The values as a suffix; nothing when presence is all there is. */
+	static String stated(Measures value) {
+		return value.computesNothing() ? "" : " " + value;
 	}
 
 	private static String atoms(Residues region) {

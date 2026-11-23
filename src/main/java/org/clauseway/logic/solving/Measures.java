@@ -61,9 +61,16 @@ public final class Measures implements Packaged {
 		return new Measures(values.put(measure, value));
 	}
 
+	/** Presence is all this bundle says: no value is computed. */
+	public boolean computesNothing() {
+		return values.keySet().forAll(PRESENT::equals);
+	}
+
+	/** The computed values by name; presence is left out. */
 	@Override
 	public String toString() {
 		return values.toJavaStream()
+				.filter(entry -> !PRESENT.equals(entry._1))
 				.map(entry -> entry._1.getName() + ": " + entry._2)
 				.collect(java.util.stream.Collectors.joining(", ", "{", "}"));
 	}
