@@ -71,7 +71,7 @@ public final class Measures implements Packaged {
 		return values.toJavaStream()
 				.filter(entry -> !PRESENT.equals(entry._1))
 				.map(entry -> entry._1.getName() + ": " + entry._2)
-				.collect(java.util.stream.Collectors.joining(", ", "{", "}"));
+				.collect(java.util.stream.Collectors.joining(", ", "[", "]"));
 	}
 
 	/** A table whose cell folds by {@code product} and whose running value is the bundle. */

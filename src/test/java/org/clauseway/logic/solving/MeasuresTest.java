@@ -55,7 +55,7 @@ public class MeasuresTest {
 	@Test
 	public void measuresPrintTheirNamedValues() {
 		assertThat(Measures.boundedProduct(COST, TIME).one().with(COST, 5L))
-				.hasToString("{cost: 5, time: 0}");
+				.hasToString("[cost: 5, time: 0]");
 	}
 
 	@Test

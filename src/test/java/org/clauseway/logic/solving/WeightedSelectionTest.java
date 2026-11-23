@@ -83,7 +83,7 @@ public class WeightedSelectionTest {
 		Goal goal = is(x, 1, 5L, 2L).or(is(x, 1, 1L, 9L));
 
 		assertThat(rendered(Query.of(goal).weighted(COST, TIME).select(x)))
-				.containsExactly("(" + x + ": {1}) {cost: 1, time: 2}");
+				.containsExactly("(" + x + ": {1}) [cost: 1, time: 2]");
 		assertThat(rendered(Query.of(goal).select(x)))
 				.containsExactly("(" + x + ": {1})");
 	}
