@@ -1,10 +1,11 @@
 package org.clauseway.logic.tabling.table;
 
 // ABOUTME: Maps tabled goal calls to their table entries for the duration of one solve.
-// ABOUTME: Rides the package's store map and delegates per-step decisions to its mode.
+// ABOUTME: Rides the package's store map and holds the weight ring its cells fold by.
 
 import org.clauseway.logic.solving.Call;
 import org.clauseway.functional.algebra.BoundedSemiring;
+import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
@@ -26,9 +27,15 @@ import java.util.function.Function;
  * store map, and all packages derived during the search share it.
  *
  * <p>Tabling is STREAMING: each answer's value is folded into its cell and
- * handed out by finality. The table carries the weight ring the cells fold
- * by and the accessors of the derivation's running value; plain tabling is
- * the ring of presence. {@link Tabling} asks the table at each step.
+ * handed out by FINALITY — a value at ⊕'s top streams on arrival, anything
+ * below waits for the seal. The table carries the weight ring the cells
+ * fold by and the accessors of the derivation's running value. Holding a
+ * {@link BoundedSemiring} is the termination guarantee, not a convenience:
+ * {@code a* = 1} makes cyclic re-derivation stationary, so streaming
+ * through a loop converges. A merely idempotent semiring (provenance) would
+ * amplify around the loop forever, so tabling does not carry one. PLAIN
+ * tabling is the ring of presence, with no running value to thread.
+ * {@link Tabling} asks the table at each step.
  *
  * <p>It is a {@link Packaged} payload — not a constraint store — so constraint
  * processing ignores it; the store map is only its transport.
@@ -47,20 +54,33 @@ public class Table implements Packaged {
 	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry<Object>>> subsumption =
 			new ConcurrentHashMap<>();
 
-	/** The weight ring and the running value's accessors. */
-	private final Streaming mode;
+	/** The weight ring: the value a derivation carries and a piece holds. */
+	private final BoundedSemiring<Object> semiring;
+	private final Function<Knowledge, Object> weightReader;
+	private final BiFunction<Knowledge, Object, Knowledge> weightWriter;
 
 	/** Why tabling is refused under this table, or null when it is allowed. */
 	private final String tablingForbidden;
 
-	private Table(Streaming mode, String tablingForbidden) {
-		this.mode = mode;
+	private Table(BoundedSemiring<Object> semiring,
+			Function<Knowledge, Object> weightReader,
+			BiFunction<Knowledge, Object, Knowledge> weightWriter,
+			String tablingForbidden) {
+		this.semiring = semiring;
+		this.weightReader = weightReader;
+		this.weightWriter = weightWriter;
 		this.tablingForbidden = tablingForbidden;
 	}
 
 	/** Plain tabling: regions present or absent, and no running value to thread. */
 	public static Table empty() {
-		return new Table(Streaming.plain(), null);
+		return plain(null);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Table plain(String tablingForbidden) {
+		return new Table((BoundedSemiring<Object>) (BoundedSemiring<?>) Semirings.BOOLEAN,
+				p -> true, (p, v) -> p, tablingForbidden);
 	}
 
 	/**
@@ -72,7 +92,7 @@ public class Table implements Packaged {
 	public static Table weighted(BoundedSemiring<Object> semiring,
 			Function<Knowledge, Object> weightReader,
 			BiFunction<Knowledge, Object, Knowledge> weightWriter) {
-		return new Table(new Streaming(semiring, weightReader, weightWriter), null);
+		return new Table(semiring, weightReader, weightWriter, null);
 	}
 
 	/**
@@ -82,7 +102,7 @@ public class Table implements Packaged {
 	 * call, so dropped weights fail loudly instead of silently miscomputing.
 	 */
 	public static Table refusingTabling(String reason) {
-		return new Table(Streaming.plain(), reason);
+		return plain(reason);
 	}
 
 	/** Loud failure when a tabled call runs under a table that cannot support it. */
@@ -94,20 +114,33 @@ public class Table implements Packaged {
 
 	// ---- the per-step decisions ----
 
-	/** The anonymous master's starting package, stamped as a body. */
+	/**
+	 * The anonymous master's starting package: fresh, caller-agnostic body
+	 * state (running value reset to 1), derived from the first caller's
+	 * package, whose substitutions carry the call pattern, and stamped as a
+	 * body.
+	 */
 	public Knowledge bodyState(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
-		return mode.bodyState(callerPkg).putStore(InBody.MARKER);
+		return weightWriter.apply(callerPkg, semiring.one()).putStore(InBody.MARKER);
 	}
 
-	/** The reader's state after taking in one piece of a cached answer, at that piece's value. */
+	/**
+	 * The reader's state after taking in one piece of a cached answer: the
+	 * piece's region was imposed by the delivery's restate, and its value
+	 * is multiplied into the running value here.
+	 */
 	public Knowledge absorb(Knowledge unifiedPkg, Object pieceValue) {
-		return mode.absorb(unifiedPkg, pieceValue);
+		return weightWriter.apply(unifiedPkg, semiring.times(weightReader.apply(unifiedPkg), pieceValue));
 	}
 
-	/** What the cell caches for an answer the body derived: its region at its running value. */
+	/**
+	 * The body derived an answer: what the cell caches for its term. One
+	 * derivation is one piece, the region it holds in at the running value
+	 * it carries; a ground answer at the ring's 1 is the cell's 1.
+	 */
 	public WeightedCondition<Object> capture(Knowledge answerPkg, Residues residues) {
-		return mode.capture(answerPkg, residues);
+		return WeightedCondition.of(semiring, residues, weightReader.apply(answerPkg));
 	}
 
 	// ---- entries ----
@@ -118,7 +151,7 @@ public class Table implements Packaged {
 	 */
 	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, mode.semiring());
+			TableEntry<Object> entry = new TableEntry<>(c, semiring);
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;

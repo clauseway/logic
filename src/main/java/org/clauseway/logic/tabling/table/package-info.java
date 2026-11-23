@@ -15,8 +15,7 @@
  * values), the
  * channel consumers park at, and the seal that marks it complete. A
  * {@link org.clauseway.logic.tabling.table.Reader} bundles a consuming
- * frame's continuation, state, arguments and log cursor. The package-private
- * {@code Streaming} holds the ring and the accessors of the running value. The
+ * frame's continuation, state, arguments and log cursor. The
  * master/consumer skeleton that drives these types is
  * {@code org.clauseway.logic.tabling.Tabling}.
  */
