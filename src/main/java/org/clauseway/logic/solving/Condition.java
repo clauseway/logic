@@ -137,6 +137,11 @@ public final class Condition implements Semilattice<Condition> {
 		return of(semiring, Residues.TRUE, pieces.map(piece -> piece._2).fold(semiring.zero(), semiring::plus));
 	}
 
+	/** The values dropped: the same regions, each present and nothing more. */
+	public Condition unweighted() {
+		return pieces.map(piece -> of(piece._1)).fold(ZERO, Condition::or);
+	}
+
 	/** The regions with their values, in arrival order. */
 	public Vector<Tuple2<Residues, Measures>> pieces() {
 		return pieces;

@@ -41,6 +41,15 @@ public class Answer<R> {
 	}
 
 	/**
+	 * The values dropped: the answer holds in the same regions and states
+	 * no measure. The explicit bridge from a weighted read to a stored
+	 * fact, which holds no value; never performed silently.
+	 */
+	public Answer<R> unweighted() {
+		return new Answer<>(relation, reified, condition.unweighted());
+	}
+
+	/**
 	 * RAW capture: the anchor's state in one answer {@link Knowledge} — the
 	 * walked image plus the residual knowledge conditioning it
 	 * ({@link Residues#all}), arriving as a one-region condition at the value

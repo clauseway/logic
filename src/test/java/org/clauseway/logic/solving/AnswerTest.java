@@ -51,6 +51,27 @@ public class AnswerTest {
 	}
 
 	@Test
+	public void unweightedDropsTheValuesAndKeepsTheRegions() {
+		Measure<Long> cost = Measure.of(AnswerTest.class, "cost", Semirings.MIN_PLUS);
+		BoundedSemiring<Measures> costs = Measures.boundedProduct(cost);
+		Residues morning = Span.factor(3L, 6L);
+		Residues evening = Span.factor(20L, 30L);
+		Answer<String> valued = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")),
+				Condition.of(costs, morning, costs.one().with(cost, 300L))
+						.or(Condition.of(costs, evening, costs.one().with(cost, 250L))));
+
+		assertThat(valued.unweighted().getCondition())
+				.isEqualTo(Condition.of(morning).or(Condition.of(evening)));
+		assertThat(valued.unconditional().unweighted().getCondition()).isEqualTo(Condition.ONE);
+	}
+
+	@Test
+	public void unweightedOfAPlainAnswerIsItself() {
+		Answer<String> guarded = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")), GUARDED);
+		assertThat(guarded.unweighted()).isEqualTo(guarded);
+	}
+
+	@Test
 	public void unconditionalOfOneIsItself() {
 		Answer<String> plain = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")), Condition.ONE);
 		assertThat(plain.unconditional()).isEqualTo(plain);
