@@ -6,7 +6,6 @@ package org.clauseway.logic.solving;
 
 import java.util.stream.Collectors;
 import org.clauseway.functional.Exceptions;
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Cont;
 import org.clauseway.functional.fibers.Fiber;
@@ -67,8 +66,6 @@ public final class Query {
 	private final Goal goal;
 	private final Knowledge from;
 	private final Table table;
-	private final Table ringTable;
-	private final BoundedSemiring<Measures> product;
 	private final Function<Fiber<Nothing>, Scheduler<Nothing>> driver;
 	private final ScopeProfiler profiler;
 	private final Optimizer optimizer;
@@ -82,7 +79,7 @@ public final class Query {
 	}
 
 	public static Query of(Goal goal) {
-		return new Query(goal, null, null, null, null, null, null, null, List.empty());
+		return new Query(goal, null, null, null, null, null, List.empty());
 	}
 
 	/** Root injection: start from existing knowledge instead of empty. */
@@ -144,18 +141,12 @@ public final class Query {
 	 * measures is multiplied along its derivation, tabled calls included,
 	 * and each row of a {@link #select} states the best value of its
 	 * answer. A factor for a measure not named here is inert. Plants the
-	 * product's {@code one()} as the running {@link Measures} and COMPUTES
-	 * the table slot from the product.
+	 * measures, each at its best value, as the running {@link Measures}.
 	 */
 	public Query weighted(Measure<?> measure, Measure<?>... measures) {
-		BoundedSemiring<Measures> ring = Measures.boundedProduct(Stream.concat(
-				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new));
-		return withRingTable(Measures.table(ring)).withProduct(ring).slotted(ring.one(), "weighted()");
-	}
-
-	/** The product the answers' values fold by; presence alone when nothing is weighed. */
-	BoundedSemiring<Measures> product() {
-		return product != null ? product : Measures.PRESENCE;
+		return slotted(Measures.of(Stream.concat(
+				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new)),
+				"weighted()");
 	}
 
 	private Query slotted(Packaged store, String owner) {
@@ -164,22 +155,21 @@ public final class Query {
 
 	/** The seeded root, inspectable: slots checked and defaults filled here. */
 	public Knowledge root() {
-		if (table != null && ringTable != null) {
+		if (table != null && slots.exists(slot -> "weighted()".equals(slot.getOwner()))) {
+			// an explicit table may hold answers valued under other measures
 			throw new IllegalStateException(
-					"weighted() computes the table slot from its ring — it cannot"
+					"weighted() tables under its own measures — it cannot"
 							+ " combine with an explicit tabled()");
 		}
 		Knowledge root = from != null ? from : Knowledge.empty();
-		Table wanted = table != null ? table : ringTable;
 		boolean occupied = root.getStores().containsKey(Table.class);
-		if (wanted != null) {
+		if (table != null) {
 			if (occupied) {
 				throw new IllegalStateException(
 						"the root already carries a table — an explicit table slot may only"
-								+ " fill an empty one, never silently replace a residence"
-								+ (ringTable != null ? " (weighted() claims the slot for its ring)" : ""));
+								+ " fill an empty one, never silently replace a residence");
 			}
-			root = root.withStore(wanted);
+			root = root.withStore(table);
 		} else if (!occupied) {
 			root = root.withStore(Table.empty());
 		}

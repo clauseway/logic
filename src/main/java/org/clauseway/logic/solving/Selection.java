@@ -86,7 +86,7 @@ public final class Selection<D> {
 		}
 		try (Stream<Answer<Unifiable<?>>> all = Query.harvest(answers, query.factory())) {
 			JoinMap<Reified<?>, Condition> folded = all.reduce(
-					JoinMap.empty(Condition.ring(query.product())),
+					JoinMap.<Reified<?>, Condition> empty(),
 					(map, a) -> map.append(a.getReified(), a.getCondition()).getOrElse(map),
 					Exceptions.throwingBiOp(UnsupportedOperationException::new));
 			return IntStream.range(0, folded.size())

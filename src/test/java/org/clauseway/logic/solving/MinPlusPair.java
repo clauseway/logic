@@ -1,9 +1,8 @@
 package org.clauseway.logic.solving;
 
-// ABOUTME: A bounded product whose order is partial, for carrier tests: two
+// ABOUTME: A pair of measures whose order is partial, for carrier tests: two
 // ABOUTME: nonnegative costs side by side, each under (min, +).
 
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
 
 /**
@@ -16,10 +15,11 @@ final class MinPlusPair {
 	static final Measure<Long> FIRST = Measure.of(MinPlusPair.class, "first", Semirings.MIN_PLUS);
 	static final Measure<Long> SECOND = Measure.of(MinPlusPair.class, "second", Semirings.MIN_PLUS);
 
-	static final BoundedSemiring<Measures> RING = Measures.boundedProduct(FIRST, SECOND);
+	/** Both costs at nothing: the best value of the pair. */
+	static final Measures FREE = Measures.of(FIRST, SECOND);
 
 	static Measures cost(long first, long second) {
-		return RING.one().with(FIRST, first).with(SECOND, second);
+		return FREE.with(FIRST, first).with(SECOND, second);
 	}
 
 	private MinPlusPair() {

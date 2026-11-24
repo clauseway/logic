@@ -1,10 +1,9 @@
 package org.clauseway.logic.tabling.table;
 
 // ABOUTME: Maps tabled goal calls to their table entries for the duration of one solve.
-// ABOUTME: Rides the package's store map and holds the weight ring its cells fold by.
+// ABOUTME: Rides the package's store map; a solve reads and grows it through Tabling.
 
 import org.clauseway.logic.solving.Call;
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
@@ -14,8 +13,6 @@ import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 
 /**
  * The table that maps tabled goal calls to their table entries.
@@ -27,13 +24,14 @@ import java.util.function.Function;
  *
  * <p>Tabling is STREAMING: each answer's value is folded into its cell and
  * handed out by FINALITY — a value at ⊕'s top streams on arrival, anything
- * below waits for the seal. The table carries the weight ring the cells
- * fold by and the accessors of the derivation's running value. Holding a
- * {@link BoundedSemiring} is the termination guarantee, not a convenience:
- * {@code a* = 1} makes cyclic re-derivation stationary, so streaming
- * through a loop converges. A merely idempotent semiring (provenance) would
- * amplify around the loop forever, so tabling does not carry one. PLAIN
- * tabling is the ring of presence, with no running value to thread.
+ * below waits for the seal. The value is the package's running
+ * {@link Measures}, which combine themselves measure by measure. Every
+ * measure's ring being bounded is the termination guarantee, not a
+ * convenience: {@code a* = 1} makes cyclic re-derivation stationary, so
+ * streaming through a loop converges. A merely idempotent semiring
+ * (provenance) would amplify around the loop forever, so a measure does
+ * not carry one. PLAIN tabling is presence alone: the package threads no
+ * running value.
  * {@link Tabling} asks the table at each step.
  *
  * <p>It is a {@link Packaged} payload — not a constraint store — so constraint
@@ -53,35 +51,9 @@ public class Table implements Packaged {
 	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry>> subsumption =
 			new ConcurrentHashMap<>();
 
-	/** The weight ring: the value a derivation carries and a piece holds. */
-	private final BoundedSemiring<Measures> semiring;
-	private final Function<Knowledge, Measures> weightReader;
-	private final BiFunction<Knowledge, Measures, Knowledge> weightWriter;
-
-	private Table(BoundedSemiring<Measures> semiring,
-			Function<Knowledge, Measures> weightReader,
-			BiFunction<Knowledge, Measures, Knowledge> weightWriter) {
-		this.semiring = semiring;
-		this.weightReader = weightReader;
-		this.weightWriter = weightWriter;
-	}
-
-	/** Plain tabling: regions present or absent, and no running value to thread. */
+	/** A table with no entry yet. */
 	public static Table empty() {
-		Measures present = Measures.PRESENCE.one();
-		return new Table(Measures.PRESENCE, p -> present, (p, v) -> p);
-	}
-
-	/**
-	 * Weighted tabling: the answer cell folds by {@code semiring}, and the
-	 * accessors read and set the derivation's running value on the package.
-	 * Bounded is streaming's termination guarantee ({@code a* = 1}); tabling
-	 * carries no ring that is not.
-	 */
-	public static Table weighted(BoundedSemiring<Measures> semiring,
-			Function<Knowledge, Measures> weightReader,
-			BiFunction<Knowledge, Measures, Knowledge> weightWriter) {
-		return new Table(semiring, weightReader, weightWriter);
+		return new Table();
 	}
 
 	// ---- the per-step decisions ----
@@ -94,16 +66,19 @@ public class Table implements Packaged {
 	 */
 	public Knowledge initialize(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
-		return weightWriter.apply(callerPkg, semiring.one()).putStore(InBody.MARKER);
+		return callerPkg.updateStore(Measures.class, Measures::one).putStore(InBody.MARKER);
 	}
 
 	/**
 	 * The body derived an answer: what the cell caches for its term. One
 	 * derivation is one piece, the region it holds in at the running value
-	 * it carries; a ground answer at the ring's 1 is the cell's 1.
+	 * it carries, presence alone when the package threads none; a ground
+	 * answer with every measure at its best is the cell's 1.
 	 */
 	public Condition capture(Knowledge answerPkg, Residues residues) {
-		return Condition.of(semiring, residues, weightReader.apply(answerPkg));
+		return Condition.of(residues, answerPkg.getStores().get(Measures.class)
+				.map(Measures.class::cast)
+				.getOrElse(Measures.PRESENCE));
 	}
 
 	// ---- entries ----
@@ -114,7 +89,7 @@ public class Table implements Packaged {
 	 */
 	public TableEntry getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry entry = new TableEntry(c, semiring);
+			TableEntry entry = new TableEntry(c);
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;

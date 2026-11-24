@@ -6,7 +6,6 @@ package org.clauseway.logic.solving;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.logic.unification.terms.Reified;
@@ -40,25 +39,25 @@ public class AnswerTest {
 	@Test
 	public void unconditionalKeepsTheBestValueOfTheRegions() {
 		Measure<Long> cost = Measure.of(AnswerTest.class, "cost", Semirings.MIN_PLUS);
-		BoundedSemiring<Measures> costs = Measures.boundedProduct(cost);
-		Condition dearInOneWindow = Condition.of(costs, Span.factor(3L, 6L), costs.one().with(cost, 300L));
-		Condition cheapInAnother = Condition.of(costs, Span.factor(20L, 30L), costs.one().with(cost, 250L));
+		Measures costs = Measures.of(cost);
+		Condition dearInOneWindow = Condition.of(Span.factor(3L, 6L), costs.one().with(cost, 300L));
+		Condition cheapInAnother = Condition.of(Span.factor(20L, 30L), costs.one().with(cost, 250L));
 		Answer<String> guarded = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")),
 				dearInOneWindow.or(cheapInAnother));
 
 		assertThat(guarded.unconditional().getCondition())
-				.isEqualTo(Condition.of(costs, Residues.TRUE, costs.one().with(cost, 250L)));
+				.isEqualTo(Condition.of(Residues.TRUE, costs.one().with(cost, 250L)));
 	}
 
 	@Test
 	public void unweightedDropsTheValuesAndKeepsTheRegions() {
 		Measure<Long> cost = Measure.of(AnswerTest.class, "cost", Semirings.MIN_PLUS);
-		BoundedSemiring<Measures> costs = Measures.boundedProduct(cost);
+		Measures costs = Measures.of(cost);
 		Residues morning = Span.factor(3L, 6L);
 		Residues evening = Span.factor(20L, 30L);
 		Answer<String> valued = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")),
-				Condition.of(costs, morning, costs.one().with(cost, 300L))
-						.or(Condition.of(costs, evening, costs.one().with(cost, 250L))));
+				Condition.of(morning, costs.one().with(cost, 300L))
+						.or(Condition.of(evening, costs.one().with(cost, 250L))));
 
 		assertThat(valued.unweighted().getCondition())
 				.isEqualTo(Condition.of(morning).or(Condition.of(evening)));

@@ -11,11 +11,12 @@ import org.clauseway.vavr.Tuple;
 import org.clauseway.vavr.Tuple2;
 import org.clauseway.vavr.collection.HashMap;
 import org.clauseway.vavr.collection.Vector;
+import org.clauseway.vavr.control.Option;
 
 /**
  * What an entry has PROVEN about a term, and how good each proof is: a set
  * of PIECES, each a {@link Residues} region — one derivation's conjunct —
- * with a {@link Measures} of a bounded product. A point of the term's
+ * with the {@link Measures} it holds at. A point of the term's
  * space is worth the ⊕ of the values of every piece whose region holds it.
  *
  * <p>The NORMAL FORM makes that reading the value's identity:
@@ -27,16 +28,19 @@ import org.clauseway.vavr.collection.Vector;
  * </ul>
  * ⊕ is the union of pieces, normalized. ⊗ is the cross product of region
  * meets ({@link Residues#meet} pointwise) with the values multiplied,
- * normalized. 1 is the TRUE region at the product's 1 — a GROUND answer
- * nothing can improve — and it absorbs every piece because the product is
- * bounded: a value that reached 1 can never move, which is why ground
- * answers stream and conditional answers wait for their seal.
+ * normalized. 1 is the TRUE region with every measure at its best — a
+ * GROUND answer nothing can improve — and it absorbs every piece because
+ * every measure's ring is bounded: a value that reached 1 can never move,
+ * which is why ground answers stream and conditional answers wait for
+ * their seal. A condition knows its measures from its pieces, so it
+ * answers {@link #isOne()} by itself; the condition with no piece holds
+ * no measure and is 0 whatever is computed.
  *
  * <p>Over {@link Measures#PRESENCE} every piece holds the same value,
  * and the normal form is ABSORPTION ({@code a ∨ (a ∧ b) = a}): a dominated
  * conjunct contributes nothing and drops, a dominating newcomer evicts
- * what it covers. {@link #ONE}, {@link #ZERO}, {@link #RING} and
- * {@link #of(Residues)} are that case.
+ * what it covers. {@link #ONE}, {@link #RING} and {@link #of(Residues)}
+ * are that case.
  *
  * <p>Equality is the pieces as a map — knowledge, not arrival order. The
  * operational ⊗ runs through the package ({@link Residues#restate} +
@@ -46,56 +50,43 @@ import org.clauseway.vavr.collection.Vector;
 public final class Condition implements Semilattice<Condition> {
 
 	/** TRUE — the single empty conjunct, a ground answer, the absorbing top. */
-	public static final Condition ONE = new Condition(Measures.PRESENCE,
-			Vector.of(Tuple.of(Residues.TRUE, Measures.PRESENCE.one())));
+	public static final Condition ONE = new Condition(Vector.of(Tuple.of(Residues.TRUE, Measures.PRESENCE)));
 
 	/** FALSE — no region proven; the answer is absent. */
-	public static final Condition ZERO = new Condition(Measures.PRESENCE, Vector.empty());
+	public static final Condition ZERO = new Condition(Vector.empty());
 
 	/** The constraint semiring over presence; bounded because 1 ⊕ a = 1 is absorption itself. */
-	public static final BoundedSemiring<Condition> RING = new Ring(Measures.PRESENCE);
+	public static final BoundedSemiring<Condition> RING = new Ring(ONE);
 
-	private final BoundedSemiring<Measures> semiring;
 	/** Pieces in arrival order — iteration and delivery read here. */
 	private final Vector<Tuple2<Residues, Measures>> pieces;
 	/** The same pieces as knowledge — equality reads here. */
 	private final HashMap<Residues, Measures> members;
 
-	private Condition(BoundedSemiring<Measures> semiring, Vector<Tuple2<Residues, Measures>> pieces) {
-		this.semiring = semiring;
+	private Condition(Vector<Tuple2<Residues, Measures>> pieces) {
 		this.pieces = pieces;
 		this.members = HashMap.ofEntries(pieces);
 	}
 
-	/** FALSE over {@code semiring} — no piece; the answer is absent. */
-	public static Condition zero(BoundedSemiring<Measures> semiring) {
-		return new Condition(semiring, Vector.empty());
-	}
-
-	/** TRUE at {@code semiring}'s best value — the absorbing top. */
-	public static Condition one(BoundedSemiring<Measures> semiring) {
-		return of(semiring, Residues.TRUE, semiring.one());
-	}
-
 	/** One derivation's region, present; the TRUE conjunct is {@link #ONE}. */
 	public static Condition of(Residues residues) {
-		if (residues.isTrue()) {
-			return ONE;
-		}
-		return of(Measures.PRESENCE, residues, Measures.PRESENCE.one());
+		return of(residues, Measures.PRESENCE);
 	}
 
 	/** One derivation: its region and its value. A value of 0 is no piece. */
-	public static Condition of(BoundedSemiring<Measures> semiring, Residues region, Measures value) {
-		if (semiring == Measures.PRESENCE && region.isTrue() && value.equals(semiring.one())) {
+	public static Condition of(Residues region, Measures value) {
+		if (region.isTrue() && value.equals(Measures.PRESENCE)) {
 			return ONE;
 		}
-		return zero(semiring).orPiece(region, value);
+		return ZERO.orPiece(region, value);
 	}
 
-	/** The semiring of conditions over {@code semiring}; bounded because {@code semiring} is. */
-	public static BoundedSemiring<Condition> ring(BoundedSemiring<Measures> semiring) {
-		return new Ring(semiring);
+	/**
+	 * The semiring of conditions that hold {@code measures}: its 1 is the
+	 * TRUE region with each of them at its best.
+	 */
+	public static BoundedSemiring<Condition> ring(Measures measures) {
+		return new Ring(of(Residues.TRUE, measures.one()));
 	}
 
 	/** ⊕: the union of pieces in normal form. Identity-preserving when absorbed. */
@@ -109,10 +100,10 @@ public final class Condition implements Semilattice<Condition> {
 
 	/** ⊗: the cross product of region meets, values multiplied, in normal form. */
 	public Condition and(Condition other) {
-		Condition result = zero(semiring);
+		Condition result = ZERO;
 		for (Tuple2<Residues, Measures> a : pieces) {
 			for (Tuple2<Residues, Measures> b : other.pieces) {
-				result = result.orPiece(a._1.meet(b._1), semiring.times(a._2, b._2));
+				result = result.orPiece(a._1.meet(b._1), a._2.times(b._2));
 			}
 		}
 		return result;
@@ -121,7 +112,7 @@ public final class Condition implements Semilattice<Condition> {
 	/** The value hit the top: no future ⊕ can move it — final on arrival. */
 	public boolean isOne() {
 		return pieces.size() == 1 && pieces.get(0)._1.isTrue()
-				&& pieces.get(0)._2.equals(semiring.one());
+				&& pieces.get(0)._2.isOne();
 	}
 
 	/** One piece that holds everywhere: the answer is ground, whatever its value. */
@@ -134,7 +125,9 @@ public final class Condition implements Semilattice<Condition> {
 	 * value any region held. A condition with no piece stays absent.
 	 */
 	public Condition unconditional() {
-		return of(semiring, Residues.TRUE, pieces.map(piece -> piece._2).fold(semiring.zero(), semiring::plus));
+		return pieces.map(piece -> piece._2).reduceOption(Measures::plus)
+				.map(best -> of(Residues.TRUE, best))
+				.getOrElse(this);
 	}
 
 	/** The values dropped: the same regions, each present and nothing more. */
@@ -174,9 +167,9 @@ public final class Condition implements Semilattice<Condition> {
 	private Condition orPiece(Residues region, Measures arriving) {
 		int at = pieces.indexWhere(piece -> same(piece._1, region));
 		// what a point of this region is worth before the arrival
-		Measures covered = at >= 0 ? pieces.get(at)._2 : sumOfSubsumers(pieces, region);
-		Measures value = semiring.plus(covered, arriving);
-		if (value.equals(covered)) {
+		Option<Measures> covered = at >= 0 ? Option.of(pieces.get(at)._2) : sumOfSubsumers(pieces, region);
+		Measures value = covered.map(worth -> worth.plus(arriving)).getOrElse(arriving);
+		if (covered.contains(value) || arriving.isZero()) {
 			return this;
 		}
 		Vector<Tuple2<Residues, Measures>> grown = at >= 0
@@ -186,23 +179,23 @@ public final class Condition implements Semilattice<Condition> {
 		for (Tuple2<Residues, Measures> piece : grown) {
 			if (narrower(piece._1, region)) {
 				// a narrower piece lies inside the arrival's region, so it takes the arrival in
-				Measures inside = semiring.plus(piece._2, arriving);
-				if (!inside.equals(sumOfSubsumers(grown, piece._1))) {
+				Measures inside = piece._2.plus(arriving);
+				if (!sumOfSubsumers(grown, piece._1).contains(inside)) {
 					kept = kept.append(Tuple.of(piece._1, inside));
 				}
 			} else {
 				kept = kept.append(piece);
 			}
 		}
-		return new Condition(semiring, kept);
+		return new Condition(kept);
 	}
 
-	/** The ⊕ of the values of every piece strictly wider than {@code region}. */
-	private Measures sumOfSubsumers(Vector<Tuple2<Residues, Measures>> candidates, Residues region) {
-		return candidates.toJavaStream()
+	/** The ⊕ of the values of every piece strictly wider than {@code region}; none when no piece is. */
+	private static Option<Measures> sumOfSubsumers(Vector<Tuple2<Residues, Measures>> candidates, Residues region) {
+		return candidates
 				.filter(candidate -> narrower(region, candidate._1))
 				.map(Tuple2::_2)
-				.reduce(semiring.zero(), semiring::plus);
+				.reduceOption(Measures::plus);
 	}
 
 	/** Strictly inside: contained, and not the same region. */
@@ -214,21 +207,18 @@ public final class Condition implements Semilattice<Condition> {
 		return a.equals(b) || a.leq(b) && b.leq(a);
 	}
 
-	/** The constraint ring over one product; star is degenerate through {@link BoundedSemiring}. */
+	/** The constraint ring whose 1 is {@code one}; star is degenerate through {@link BoundedSemiring}. */
 	private static final class Ring implements BoundedSemiring<Condition> {
 
-		private final Condition zero;
 		private final Condition one;
 
-		private Ring(BoundedSemiring<Measures> semiring) {
-			boolean presence = semiring == Measures.PRESENCE;
-			this.zero = presence ? ZERO : Condition.zero(semiring);
-			this.one = presence ? ONE : Condition.one(semiring);
+		private Ring(Condition one) {
+			this.one = one;
 		}
 
 		@Override
 		public Condition zero() {
-			return zero;
+			return ZERO;
 		}
 
 		@Override

@@ -4,10 +4,8 @@ package org.clauseway.logic.tabling.table;
 // ABOUTME: production ledger (what is still working for it), behind one facade.
 
 import org.clauseway.logic.solving.Call;
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.fibers.interpreter.Channel;
 import org.clauseway.logic.solving.JoinMap;
-import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.vavr.collection.Vector;
@@ -22,7 +20,7 @@ import lombok.Getter;
  * {@link Channel} with this call's domain plugged in: the value is the
  * {@link JoinMap} from reified answer terms (alpha-equivalence rides their
  * equality) to their ⊕-folded cell values, each a {@link Condition}
- * over the weight ring, a consumer is a frame awaiting
+, a consumer is a frame awaiting
  * the cell with its log cursor as the readiness predicate, and the seal is
  * the keys-final flag, fired when the cell's workforce proves that nothing
  * working for this entry can ever grow it again.
@@ -38,16 +36,12 @@ public class TableEntry {
 	 */
 	private final Channel<JoinMap<Reified<?>, Condition>> cell;
 
-	/** The cell's ring: conditions over the weight ring. */
-	private final BoundedSemiring<Condition> semiring;
-
-	public TableEntry(Call<?> call, BoundedSemiring<Measures> values) {
+	public TableEntry(Call<?> call) {
 		this.call = call;
-		this.semiring = Condition.ring(values);
 		// consumers are frames awaiting the cell - growth and the seal wake
 		// them through the runtime; the call names the channel, so a strand
 		// refusal names the entry it starved at
-		this.cell = new Channel<>(JoinMap.empty(semiring), call.toString());
+		this.cell = new Channel<>(JoinMap.empty(), call.toString());
 	}
 
 	/** The answer cell, as the channel consumers await. */
@@ -66,7 +60,7 @@ public class TableEntry {
 	 * that goes with it.
 	 */
 	public JoinMap<Reified<?>, Condition> answerDelta(Reified<?> term, Condition value) {
-		return JoinMap.<Reified<?>, Condition> empty(semiring).append(term, value).get();
+		return JoinMap.<Reified<?>, Condition> empty().append(term, value).get();
 	}
 
 	/** Answer terms in arrival order. */

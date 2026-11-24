@@ -5,9 +5,7 @@
  * The table a solve carries in its package.
  * {@link org.clauseway.logic.tabling.table.Table} maps each tabled
  * {@code Call} (relation plus reified arguments) to its
- * {@link org.clauseway.logic.tabling.table.TableEntry} and holds the weight
- * ring the cells fold by; {@code Table.empty()} builds the plain table,
- * {@code Table.weighted} one over a bounded ring, and
+ * {@link org.clauseway.logic.tabling.table.TableEntry}; {@code Table.empty()} builds one, and
  * {@code org.clauseway.logic.solving.Query#tabled} seeds it into the root
  * package. A {@code TableEntry} is the answer cell of one call: a
  * {@code JoinMap} from reified answer terms to their folded values (each a

@@ -5,7 +5,6 @@ package org.clauseway.logic.solving;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.functional.laws.LawChecker;
 import org.clauseway.functional.laws.LawsFor;
 import org.clauseway.functional.algebra.laws.SemilatticeLaws;
@@ -26,10 +25,10 @@ public class JoinMapLawsTest {
 	}
 
 	@SafeVarargs
-	private static JoinMap<Long, Long> of(Tuple2<Long, Long>... entries) {
-		JoinMap<Long, Long> map = JoinMap.empty(Semirings.MIN_PLUS);
+	private static JoinMap<Long, Cheapest> of(Tuple2<Long, Long>... entries) {
+		JoinMap<Long, Cheapest> map = JoinMap.empty();
 		for (Tuple2<Long, Long> e : entries) {
-			map = map.append(e._1, e._2).getOrElse(map);
+			map = map.append(e._1, Cheapest.of(e._2)).getOrElse(map);
 		}
 		return map;
 	}
@@ -37,7 +36,7 @@ public class JoinMapLawsTest {
 	@Test
 	public void joinMapsFormASemilattice() {
 		SemilatticeLaws.check(Arrays.asList(
-				JoinMap.<Long, Long> empty(Semirings.MIN_PLUS),
+				JoinMap.<Long, Cheapest> empty(),
 				of(Tuple.of(1L, 5L)),
 				of(Tuple.of(1L, 9L)),                       // shared key, cheaper wins in the fold
 				of(Tuple.of(1L, 5L), Tuple.of(2L, 3L)),
@@ -46,7 +45,7 @@ public class JoinMapLawsTest {
 
 	@Test
 	public void conditionValuedMapsFormASemilattice() {
-		JoinMap<String, Condition> empty = JoinMap.empty(Condition.RING);
+		JoinMap<String, Condition> empty = JoinMap.empty();
 		SemilatticeLaws.check(Arrays.asList(
 				empty,
 				empty.append("t", Condition.of(Span.factor(3L, 6L))).get(),
@@ -67,10 +66,10 @@ public class JoinMapLawsTest {
 
 	@Test
 	public void appendAscendsOnlyWhenTheFoldGrows() {
-		JoinMap<Long, Long> map = of(Tuple.of(1L, 5L));
+		JoinMap<Long, Cheapest> map = of(Tuple.of(1L, 5L));
 
 		// worse cost: min leaves the entry unchanged — no strict ascent, no wake
-		assertThat(map.append(1L, 8L).isDefined()).isFalse();
-		assertThat(map.append(1L, 3L).isDefined()).isTrue();
+		assertThat(map.append(1L, Cheapest.of(8L)).isDefined()).isFalse();
+		assertThat(map.append(1L, Cheapest.of(3L)).isDefined()).isTrue();
 	}
 }

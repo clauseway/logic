@@ -309,7 +309,7 @@ public class Tabling {
 		boolean inside = reader.isInside();
 		List<Fiber<Nothing>> deliveries = IntStream.range(reader.getCursor(), answers.logSize())
 				.mapToObj(answers::logAt)
-				.filter(arrival -> inside || answers.isTop(arrival._2))
+				.filter(arrival -> inside || arrival._2.isOne())
 				.map(arrival -> deliver(reader, arrival._1, arrival._2))
 				.collect(Collectors.toList());
 
@@ -382,7 +382,7 @@ public class Tabling {
 		}
 		return Fiber.fork(IntStream.range(0, answers.size())
 				.mapToObj(answers::get)
-				.filter(answer -> !answers.isTop(answer._2))
+				.filter(answer -> !answer._2.isOne())
 				.map(answer -> deliver(reader, answer._1, answer._2))
 				.collect(Collectors.toList()));
 	}

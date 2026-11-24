@@ -1,9 +1,8 @@
 package org.clauseway.logic.solving;
 
-// ABOUTME: The answer cell's carrier: keys in arrival order, a semiring-folded value
+// ABOUTME: The answer cell's carrier: keys in arrival order, a ⊕-folded value
 // ABOUTME: per key, and the append-only log of ascents both reader kinds cursor.
 
-import org.clauseway.functional.algebra.IdempotentSemiring;
 import org.clauseway.functional.algebra.Semilattice;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple2;
@@ -12,8 +11,8 @@ import org.clauseway.vavr.collection.Vector;
 import org.clauseway.vavr.control.Option;
 
 /**
- * The free join-semilattice over keyed semiring values: each key's arrivals
- * fold by ⊕, and every arrival that MOVED its key's value — a fresh term, a
+ * The free join-semilattice over keyed semilattice values: each key's arrivals
+ * fold by the value's own ⊕ ({@link Semilattice#combine}), and every arrival that MOVED its key's value — a fresh term, a
  * cheaper cost, a new region — appends to the LOG, one event kind for all
  * of them. {@code order} is the key enumeration (append-only — a value
  * ascent never touches a key's index); {@code log} is the ascent
@@ -28,23 +27,20 @@ import org.clauseway.vavr.control.Option;
  * knowledge" — the termination signal the tabling cell needs. Keys bring
  * their own {@code equals}; reified answers carry alpha-equivalence.
  */
-public class JoinMap<K, V> implements Semilattice<JoinMap<K, V>> {
+public class JoinMap<K, V extends Semilattice<V>> implements Semilattice<JoinMap<K, V>> {
 
 	public final Vector<K> order;
 	public final HashMap<K, V> members;
 	public final Vector<Tuple2<K, V>> log;
-	public final IdempotentSemiring<V> semiring;
 
-	private JoinMap(Vector<K> order, HashMap<K, V> members, Vector<Tuple2<K, V>> log,
-			IdempotentSemiring<V> semiring) {
+	private JoinMap(Vector<K> order, HashMap<K, V> members, Vector<Tuple2<K, V>> log) {
 		this.order = order;
 		this.members = members;
 		this.log = log;
-		this.semiring = semiring;
 	}
 
-	public static <K, V> JoinMap<K, V> empty(IdempotentSemiring<V> semiring) {
-		return new JoinMap<>(Vector.empty(), HashMap.empty(), Vector.empty(), semiring);
+	public static <K, V extends Semilattice<V>> JoinMap<K, V> empty() {
+		return new JoinMap<K, V>(Vector.empty(), HashMap.empty(), Vector.empty());
 	}
 
 	/**
@@ -60,14 +56,14 @@ public class JoinMap<K, V> implements Semilattice<JoinMap<K, V>> {
 		Option<V> existing = members.get(key);
 		if (existing.isEmpty()) {
 			return Option.of(new JoinMap<>(order.append(key), members.put(key, value),
-					log.append(Tuple.of(key, value)), semiring));
+					log.append(Tuple.of(key, value))));
 		}
-		V folded = semiring.plus(existing.get(), value);
+		V folded = existing.get().combine(value);
 		if (folded.equals(existing.get())) {
 			return Option.none();
 		}
 		return Option.of(new JoinMap<>(order, members.put(key, folded),
-				log.append(Tuple.of(key, value)), semiring));
+				log.append(Tuple.of(key, value))));
 	}
 
 	@Override
@@ -83,17 +79,12 @@ public class JoinMap<K, V> implements Semilattice<JoinMap<K, V>> {
 	@Override
 	public boolean absorbedBy(JoinMap<K, V> other) {
 		return members.forAll(entry -> other.members.get(entry._1)
-				.map(theirs -> semiring.plus(theirs, entry._2).equals(theirs))
+				.map(entry._2::absorbedBy)
 				.getOrElse(false));
 	}
 
 	/** Replay {@code other}'s arrivals; identity-preserving when all are inert. */
 	public JoinMap<K, V> join(JoinMap<K, V> other) {
-		if (other.semiring != semiring) {
-			// folding a foreign log under this map's ⊕ silently mixes algebras
-			throw new IllegalArgumentException("joining across rings: "
-					+ semiring + " vs " + other.semiring);
-		}
 		JoinMap<K, V> result = this;
 		for (Tuple2<K, V> arrival : other.log) {
 			result = result.append(arrival._1, arrival._2).getOrElse(result);
@@ -121,11 +112,6 @@ public class JoinMap<K, V> implements Semilattice<JoinMap<K, V>> {
 	/** The {@code index}-th ascent: the key and the arrival that moved it. */
 	public Tuple2<K, V> logAt(int index) {
 		return log.get(index);
-	}
-
-	/** The value hit ⊕'s top: 1 ⊕ a = 1, so it is final on arrival. */
-	public boolean isTop(V value) {
-		return semiring.one().equals(value);
 	}
 
 	@Override

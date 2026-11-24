@@ -40,21 +40,21 @@ public class ConditionLawsTest {
 				Condition.of(Span.factor(3L, 6L)).or(Condition.of(Span.factor(20L, 30L))));
 	}
 
-	private static final BoundedSemiring<Measures> COSTS = Measures.boundedProduct(COST);
+	private static final Measures COSTS = Measures.of(COST);
 
 	private static Condition piece(long lo, long hi, long cost) {
-		return Condition.of(COSTS, Span.factor(lo, hi), COSTS.one().with(COST, cost));
+		return Condition.of(Span.factor(lo, hi), COSTS.one().with(COST, cost));
 	}
 
 	private static Condition pair(long lo, long hi, long first, long second) {
-		return Condition.of(MinPlusPair.RING, Span.factor(lo, hi), MinPlusPair.cost(first, second));
+		return Condition.of(Span.factor(lo, hi), MinPlusPair.cost(first, second));
 	}
 
 	private static List<Condition> costs() {
 		return Arrays.asList(
-				Condition.zero(COSTS),
-				Condition.one(COSTS),
-				Condition.of(COSTS, Residues.TRUE, COSTS.one().with(COST, 4L)),
+				Condition.ZERO,
+				Condition.ring(COSTS).one(),
+				Condition.of(Residues.TRUE, COSTS.one().with(COST, 4L)),
 				piece(0L, 10L, 3L),
 				piece(0L, 10L, 0L),
 				piece(3L, 6L, 1L),
@@ -67,8 +67,8 @@ public class ConditionLawsTest {
 
 	private static List<Condition> pairs() {
 		return Arrays.asList(
-				Condition.zero(MinPlusPair.RING),
-				Condition.one(MinPlusPair.RING),
+				Condition.ZERO,
+				Condition.ring(MinPlusPair.FREE).one(),
 				pair(0L, 10L, 5L, 1L),
 				pair(0L, 10L, 2L, 2L),
 				pair(3L, 6L, 1L, 5L),
@@ -99,7 +99,7 @@ public class ConditionLawsTest {
 
 	@Test
 	public void theRingOverAPartialOrderIsBounded() {
-		check(Condition.ring(MinPlusPair.RING), pairs());
+		check(Condition.ring(MinPlusPair.FREE), pairs());
 	}
 
 	private static void check(BoundedSemiring<Condition> ring, List<Condition> xs) {

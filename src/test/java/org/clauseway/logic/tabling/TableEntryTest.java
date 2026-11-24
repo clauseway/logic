@@ -29,8 +29,7 @@ public class TableEntryTest {
 	private static TableEntry entry() {
 		Tabled<Object> relation = Tabling.define(args -> Goal.success());
 		return new TableEntry(
-				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))),
-				Measures.PRESENCE);
+				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))));
 	}
 
 	private static Reified<?> answer(Object value) {

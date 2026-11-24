@@ -1,31 +1,28 @@
 package org.clauseway.logic.solving;
 
-// ABOUTME: One accumulated value per measure a query computes — the product
-// ABOUTME: semiring reified, so one pass computes many things.
+// ABOUTME: One accumulated value per measure a query computes, combined
+// ABOUTME: measure by measure, so one pass computes many things.
 
-import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.Semiring;
+import java.util.function.Function;
+import lombok.EqualsAndHashCode;
+import lombok.RequiredArgsConstructor;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
-import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.vavr.collection.Array;
 import org.clauseway.vavr.collection.LinkedHashMap;
-import lombok.EqualsAndHashCode;
-import lombok.RequiredArgsConstructor;
 
 /**
  * A bundle of weighted computations threaded through one search: each
  * {@link Measure} keeps its own running value under its semiring. Rides the
  * {@link Packaged package} so branches carry independent values for free.
  *
- * <p>The bundle is operated on by the PRODUCT semiring ({@link #boundedProduct}),
- * whose ⊕/⊗ act measure by measure. Every bundle in circulation is COMPLETE
- * — it holds a value for every measure of its product — because they all
- * descend from the product's {@link Semiring#one() one}/{@link Semiring#zero()
- * zero} and its operations. Build a factor-site value from {@code one()} and
- * override the measures it speaks to; the rest stay at their neutral
- * {@code one()}, so a site says nothing about the measures it does not
+ * <p>Bundles combine themselves: {@link #plus} and {@link #times} act
+ * measure by measure, each under its measure's own ring. Every ring is
+ * bounded, so the bundle at {@link #one()} is the best there is and a
+ * value that reached it cannot move. Build a factor-site value from
+ * {@link #of} and override the measures it speaks to; the rest stay at
+ * their neutral one, so a site says nothing about the measures it does not
  * mention.
  */
 @RequiredArgsConstructor
@@ -35,11 +32,8 @@ public final class Measures implements Packaged {
 	/** Whether a region is proven at all. */
 	public static final Measure<Boolean> PRESENT = Measure.of(Measures.class, "present", Semirings.BOOLEAN);
 
-	/**
-	 * The product of presence alone: a bundle that says only that a region is
-	 * proven. The ring of a query that computes no value.
-	 */
-	public static final BoundedSemiring<Measures> PRESENCE = boundedProduct(PRESENT);
+	/** Presence alone: a bundle that says only that a region is proven. */
+	public static final Measures PRESENCE = of(PRESENT);
 
 	private final LinkedHashMap<Measure<?>, Object> values;
 
@@ -70,23 +64,57 @@ public final class Measures implements Packaged {
 		return pkg.updateStore(Measures.class, running -> running.times(this));
 	}
 
-	private Measures times(Measures value) {
-		LinkedHashMap<Measure<?>, Object> product = values;
-		for (Measure<?> measure : values.keySet()) {
-			if (value.holds(measure)) {
-				product = product.put(measure, timesEntry(measure, this, value));
-			}
-		}
-		return new Measures(product);
+	/**
+	 * A bundle of {@code measures}, each at its ring's one: where a
+	 * derivation's running value starts.
+	 */
+	public static Measures of(Measure<?>... measures) {
+		return new Measures(distinct(measures).toJavaStream()
+				.collect(LinkedHashMap.collector(
+						Function.identity(),
+						measure -> measure.getRing().one())));
+	}
+
+	/** ⊕ measure by measure: the better value of each. Both bundles hold every measure of this one. */
+	public Measures plus(Measures value) {
+		return new Measures(values.keySet().toJavaStream()
+				.collect(LinkedHashMap.collector(
+						Function.identity(),
+						measure -> plusEntry(measure, this, value))));
+	}
+
+	/** ⊗ measure by measure. A measure {@code value} does not hold stays as it is. */
+	public Measures times(Measures value) {
+		return new Measures(values.keySet().toJavaStream()
+				.collect(LinkedHashMap.collector(
+						Function.identity(),
+						measure -> value.holds(measure) ? timesEntry(measure, this, value) : values.get(measure).get())));
 	}
 
 	/** The same measures, each at its ring's one: where a derivation's running value starts. */
 	public Measures one() {
-		LinkedHashMap<Measure<?>, Object> ones = values;
-		for (Measure<?> measure : values.keySet()) {
-			ones = ones.put(measure, measure.getRing().one());
-		}
-		return new Measures(ones);
+		return new Measures(values.keySet().toJavaStream()
+				.collect(LinkedHashMap.collector(
+						Function.identity(),
+						m -> m.getRing().one())));
+	}
+
+	/** The same measures, each at its ring's zero: a value no derivation holds. */
+	public Measures zero() {
+		return new Measures(values.keySet().toJavaStream()
+				.collect(LinkedHashMap.collector(
+						Function.identity(),
+						m -> m.getRing().zero())));
+	}
+
+	/** Every measure is at its best: no ⊕ can move this value. */
+	public boolean isOne() {
+		return equals(one());
+	}
+
+	/** Every measure is at its ring's zero. */
+	public boolean isZero() {
+		return equals(zero());
 	}
 
 	/** Presence is all this bundle says: no value is computed. */
@@ -103,82 +131,16 @@ public final class Measures implements Packaged {
 				.collect(java.util.stream.Collectors.joining(", ", "[", "]"));
 	}
 
-	/** A table whose cell folds by {@code product} and whose running value is the bundle. */
-	public static Table table(BoundedSemiring<Measures> product) {
-		return Table.weighted(
-				product,
-				p -> p.getStores().get(Measures.class).map(Measures.class::cast).getOrElse(product.one()),
-				(p, v) -> p.putStore(v));
-	}
-
-	/**
-	 * The product semiring over {@code measures}: elements are bundles holding
-	 * one value per measure, combined measure by measure. Bounded because
-	 * every measure is (1 is the top measure by measure), so its star is the
-	 * degenerate {@code a* = 1} and tabling terminates.
-	 */
-	public static BoundedSemiring<Measures> boundedProduct(Measure<?>... measures) {
-		return new Product(distinct(measures));
-	}
-
 	/** The measures in order, refusing one identity stated twice. */
 	private static Array<Measure<?>> distinct(Measure<?>... measures) {
 		Array<Measure<?>> seen = Array.empty();
 		for (Measure<?> measure : measures) {
 			if (seen.contains(measure)) {
-				throw new IllegalArgumentException("a product holds " + measure + " twice");
+				throw new IllegalArgumentException("a bundle holds " + measure + " twice");
 			}
 			seen = seen.append(measure);
 		}
 		return seen;
-	}
-
-	private static final class Product implements BoundedSemiring<Measures> {
-		private final Array<Measure<?>> measures;
-		private final Measures zero;
-		private final Measures one;
-
-		Product(Array<Measure<?>> measures) {
-			this.measures = measures;
-			this.zero = seed(false);
-			this.one = seed(true);
-		}
-
-		@Override
-		public Measures zero() {
-			return zero;
-		}
-
-		@Override
-		public Measures one() {
-			return one;
-		}
-
-		@Override
-		public Measures plus(Measures a, Measures b) {
-			LinkedHashMap<Measure<?>, Object> m = LinkedHashMap.empty();
-			for (Measure<?> measure : measures) {
-				m = m.put(measure, plusEntry(measure, a, b));
-			}
-			return new Measures(m);
-		}
-
-		@Override
-		public Measures times(Measures a, Measures b) {
-			LinkedHashMap<Measure<?>, Object> m = LinkedHashMap.empty();
-			for (Measure<?> measure : measures) {
-				m = m.put(measure, timesEntry(measure, a, b));
-			}
-			return new Measures(m);
-		}
-
-		private Measures seed(boolean one) {
-			LinkedHashMap<Measure<?>, Object> m = LinkedHashMap.empty();
-			for (Measure<?> measure : measures) {
-				m = m.put(measure, one ? measure.getRing().one() : measure.getRing().zero());
-			}
-			return new Measures(m);
-		}
 	}
 
 	private static <S> S plusEntry(Measure<S> measure, Measures a, Measures b) {

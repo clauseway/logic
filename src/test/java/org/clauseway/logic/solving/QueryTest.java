@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.clauseway.functional.fibers.schedulers.BreadthFirstScheduler;
 import org.clauseway.functional.fibers.interpreter.ScopeProfiler;
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.debug.ProfilerStore;
@@ -111,7 +110,7 @@ public class QueryTest {
 
 	@Test
 	public void weightedRefusesARootAlreadyCarryingTheRing() {
-		Knowledge seeded = Knowledge.empty().withStore(Measures.boundedProduct(COST).one());
+		Knowledge seeded = Knowledge.empty().withStore(Measures.of(COST).one());
 		assertThatThrownBy(() -> Query.of(Goal.success()).from(seeded).weighted(COST).root())
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("Measures");

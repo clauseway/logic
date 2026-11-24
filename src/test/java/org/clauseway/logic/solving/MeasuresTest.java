@@ -11,7 +11,6 @@ import static org.clauseway.logic.unification.terms.LVar.lvar;
 
 import java.util.List;
 import java.util.stream.Collectors;
-import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
@@ -25,11 +24,11 @@ public class MeasuresTest {
 
 	@Test
 	public void twoMeasuresOverOneRingKeepSeparateValues() {
-		BoundedSemiring<Measures> product = Measures.boundedProduct(COST, TIME);
+		Measures product = Measures.of(COST, TIME);
 		Measures cheapAndSlow = product.one().with(COST, 1L).with(TIME, 9L);
 		Measures dearAndFast = product.one().with(COST, 5L).with(TIME, 2L);
 
-		Measures best = product.plus(cheapAndSlow, dearAndFast);
+		Measures best = cheapAndSlow.plus(dearAndFast);
 
 		assertThat(best.get(COST)).isEqualTo(1L);
 		assertThat(best.get(TIME)).isEqualTo(2L);
@@ -37,7 +36,7 @@ public class MeasuresTest {
 
 	@Test
 	public void aValueIsTakenIntoThePackagesRunningValueMeasureByMeasure() {
-		BoundedSemiring<Measures> product = Measures.boundedProduct(COST, TIME);
+		Measures product = Measures.of(COST, TIME);
 		Knowledge running = Knowledge.empty().putStore(product.one().with(COST, 1L).with(TIME, 9L));
 
 		Knowledge taken = product.one().with(COST, 5L).with(TIME, 2L).takenInto(running);
@@ -49,16 +48,16 @@ public class MeasuresTest {
 
 	@Test
 	public void aValueTakenIntoAPackageThatComputesNothingLeavesItAsItIs() {
-		Measures value = Measures.boundedProduct(COST).one().with(COST, 5L);
+		Measures value = Measures.of(COST).one().with(COST, 5L);
 
 		assertThat(value.takenInto(Knowledge.empty())).isEqualTo(Knowledge.empty());
 	}
 
 	@Test
 	public void aMeasureTheRunningValueDoesNotHoldIsLeftOut() {
-		Knowledge running = Knowledge.empty().putStore(Measures.boundedProduct(COST).one().with(COST, 1L));
+		Knowledge running = Knowledge.empty().putStore(Measures.of(COST).one().with(COST, 1L));
 
-		Knowledge taken = Measures.boundedProduct(COST, TIME).one().with(COST, 5L).with(TIME, 2L).takenInto(running);
+		Knowledge taken = Measures.of(COST, TIME).one().with(COST, 5L).with(TIME, 2L).takenInto(running);
 
 		Measures after = (Measures) taken.getStores().get(Measures.class).get();
 		assertThat(after.get(COST)).isEqualTo(6L);
@@ -66,8 +65,20 @@ public class MeasuresTest {
 	}
 
 	@Test
+	public void aMeasureTheArrivingValueDoesNotHoldStaysAsItWas() {
+		Knowledge running = Knowledge.empty()
+				.putStore(Measures.of(COST, TIME).one().with(COST, 1L).with(TIME, 9L));
+
+		Knowledge taken = Measures.of(COST).one().with(COST, 5L).takenInto(running);
+
+		Measures after = (Measures) taken.getStores().get(Measures.class).get();
+		assertThat(after.get(COST)).isEqualTo(6L);
+		assertThat(after.get(TIME)).isEqualTo(9L);
+	}
+
+	@Test
 	public void oneHoldsTheSameMeasuresEachAtItsBestValue() {
-		BoundedSemiring<Measures> product = Measures.boundedProduct(COST, TIME);
+		Measures product = Measures.of(COST, TIME);
 
 		assertThat(product.one().with(COST, 5L).with(TIME, 2L).one()).isEqualTo(product.one());
 	}
@@ -85,20 +96,20 @@ public class MeasuresTest {
 	public void aProductRefusesOneMeasureTwice() {
 		Measure<Boolean> sameName = Measure.of(MeasuresTest.class, "cost", Semirings.BOOLEAN);
 
-		assertThatThrownBy(() -> Measures.boundedProduct(COST, sameName))
+		assertThatThrownBy(() -> Measures.of(COST, sameName))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining("MeasuresTest.cost");
 	}
 
 	@Test
 	public void measuresPrintTheirNamedValues() {
-		assertThat(Measures.boundedProduct(COST, TIME).one().with(COST, 5L))
+		assertThat(Measures.of(COST, TIME).one().with(COST, 5L))
 				.hasToString("[cost: 5, time: 0]");
 	}
 
 	@Test
 	public void readingAMeasureTheProductDoesNotHoldIsRefused() {
-		Measures costOnly = Measures.boundedProduct(COST).one();
+		Measures costOnly = Measures.of(COST).one();
 
 		assertThatThrownBy(() -> costOnly.get(TIME))
 				.isInstanceOf(IllegalArgumentException.class)
