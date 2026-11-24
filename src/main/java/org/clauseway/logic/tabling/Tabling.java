@@ -365,7 +365,7 @@ public class Tabling {
 		return Residues.restate(term, residues, reader.getArgsTerm())
 				.apply(reader.getPkg())
 				// the piece's value is multiplied into the reader's running value
-				.apply(constrainedPkg -> k.apply(reader.getTable().absorb(constrainedPkg, pieceValue)));
+				.apply(constrainedPkg -> k.apply(pieceValue.takenInto(constrainedPkg)));
 	}
 
 	/**

@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.logic.goals.Goal;
+import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.junit.Test;
 
@@ -32,6 +33,43 @@ public class MeasuresTest {
 
 		assertThat(best.get(COST)).isEqualTo(1L);
 		assertThat(best.get(TIME)).isEqualTo(2L);
+	}
+
+	@Test
+	public void aValueIsTakenIntoThePackagesRunningValueMeasureByMeasure() {
+		BoundedSemiring<Measures> product = Measures.boundedProduct(COST, TIME);
+		Knowledge running = Knowledge.empty().putStore(product.one().with(COST, 1L).with(TIME, 9L));
+
+		Knowledge taken = product.one().with(COST, 5L).with(TIME, 2L).takenInto(running);
+
+		Measures after = (Measures) taken.getStores().get(Measures.class).get();
+		assertThat(after.get(COST)).isEqualTo(6L);
+		assertThat(after.get(TIME)).isEqualTo(11L);
+	}
+
+	@Test
+	public void aValueTakenIntoAPackageThatComputesNothingLeavesItAsItIs() {
+		Measures value = Measures.boundedProduct(COST).one().with(COST, 5L);
+
+		assertThat(value.takenInto(Knowledge.empty())).isEqualTo(Knowledge.empty());
+	}
+
+	@Test
+	public void aMeasureTheRunningValueDoesNotHoldIsLeftOut() {
+		Knowledge running = Knowledge.empty().putStore(Measures.boundedProduct(COST).one().with(COST, 1L));
+
+		Knowledge taken = Measures.boundedProduct(COST, TIME).one().with(COST, 5L).with(TIME, 2L).takenInto(running);
+
+		Measures after = (Measures) taken.getStores().get(Measures.class).get();
+		assertThat(after.get(COST)).isEqualTo(6L);
+		assertThat(after.holds(TIME)).isFalse();
+	}
+
+	@Test
+	public void oneHoldsTheSameMeasuresEachAtItsBestValue() {
+		BoundedSemiring<Measures> product = Measures.boundedProduct(COST, TIME);
+
+		assertThat(product.one().with(COST, 5L).with(TIME, 2L).one()).isEqualTo(product.one());
 	}
 
 	@Test

@@ -98,15 +98,6 @@ public class Table implements Packaged {
 	}
 
 	/**
-	 * The reader's state after taking in one piece of a cached answer: the
-	 * piece's region was imposed by the delivery's restate, and its value
-	 * is multiplied into the running value here.
-	 */
-	public Knowledge absorb(Knowledge unifiedPkg, Measures pieceValue) {
-		return weightWriter.apply(unifiedPkg, semiring.times(weightReader.apply(unifiedPkg), pieceValue));
-	}
-
-	/**
 	 * The body derived an answer: what the cell caches for its term. One
 	 * derivation is one piece, the region it holds in at the running value
 	 * it carries; a ground answer at the ring's 1 is the cell's 1.

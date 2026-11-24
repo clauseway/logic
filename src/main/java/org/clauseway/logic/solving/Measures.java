@@ -6,6 +6,7 @@ package org.clauseway.logic.solving;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.algebra.Semirings;
+import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.vavr.collection.Array;
@@ -58,6 +59,34 @@ public final class Measures implements Packaged {
 	/** This bundle with {@code measure}'s value replaced by {@code value}. */
 	public <S> Measures with(Measure<S> measure, S value) {
 		return new Measures(values.put(measure, value));
+	}
+
+	/**
+	 * {@code pkg} with this value multiplied into its running value, measure
+	 * by measure. A measure the running value does not hold is left out, and
+	 * a package that computes nothing is left as it is.
+	 */
+	public Knowledge takenInto(Knowledge pkg) {
+		return pkg.updateStore(Measures.class, running -> running.times(this));
+	}
+
+	private Measures times(Measures value) {
+		LinkedHashMap<Measure<?>, Object> product = values;
+		for (Measure<?> measure : values.keySet()) {
+			if (value.holds(measure)) {
+				product = product.put(measure, timesEntry(measure, this, value));
+			}
+		}
+		return new Measures(product);
+	}
+
+	/** The same measures, each at its ring's one: where a derivation's running value starts. */
+	public Measures one() {
+		LinkedHashMap<Measure<?>, Object> ones = values;
+		for (Measure<?> measure : values.keySet()) {
+			ones = ones.put(measure, measure.getRing().one());
+		}
+		return new Measures(ones);
 	}
 
 	/** Presence is all this bundle says: no value is computed. */
