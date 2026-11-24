@@ -109,12 +109,12 @@ public final class Measures implements Packaged {
 
 	/** Every measure is at its best: no ⊕ can move this value. */
 	public boolean isOne() {
-		return equals(one());
+		return values.forAll(entry -> entry._1.getRing().one().equals(entry._2));
 	}
 
 	/** Every measure is at its ring's zero. */
 	public boolean isZero() {
-		return equals(zero());
+		return values.forAll(entry -> entry._1.getRing().zero().equals(entry._2));
 	}
 
 	/** Presence is all this bundle says: no value is computed. */

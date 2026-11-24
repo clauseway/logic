@@ -277,7 +277,7 @@ public class Tabling {
 			return Residues.all(answerPkg, argsTerm).flatMap(answer -> {
 				// what the cell caches: the term and the value this derivation
 				// carries — caller-agnostic, since the body ran from ONE
-				Condition cached = table.capture(answerPkg, answer._2);
+				Condition cached = Condition.capture(answerPkg, answer._2);
 				// production is the emission: the fold FEEDS the parked
 				// consumers as this producer's tail; a duplicate answer
 				// is an inert fold, an entailed region is absorbed —

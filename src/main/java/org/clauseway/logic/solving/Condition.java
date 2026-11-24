@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semilattice;
 import org.clauseway.logic.constraints.store.Atom;
+import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.vavr.Tuple;
 import org.clauseway.vavr.Tuple2;
 import org.clauseway.vavr.collection.HashMap;
@@ -79,6 +80,17 @@ public final class Condition implements Semilattice<Condition> {
 			return ONE;
 		}
 		return ZERO.orPiece(region, value);
+	}
+
+	/**
+	 * What one derivation proves: the region it holds in, at the running
+	 * value its package carries — presence alone when the package threads
+	 * none.
+	 */
+	public static Condition capture(Knowledge answerPkg, Residues region) {
+		return of(region, answerPkg.getStores().get(Measures.class)
+				.map(Measures.class::cast)
+				.getOrElse(Measures.PRESENCE));
 	}
 
 	/**

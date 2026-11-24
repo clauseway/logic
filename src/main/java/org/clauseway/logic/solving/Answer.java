@@ -6,7 +6,6 @@ package org.clauseway.logic.solving;
 import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.constraints.Propagation;
 import org.clauseway.logic.goals.Knowledge;
-import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Unifiable;
 import lombok.Value;
@@ -69,8 +68,6 @@ public class Answer<R> {
 							+ "the owed condition cannot ride the answer");
 		}
 		return Residues.all(answer, anchor)
-				.map(pair -> Answer.of(token, pair._1, answer.getStores().get(Table.class)
-						.map(table -> ((Table) table).capture(answer, pair._2))
-						.getOrElse(() -> Condition.of(pair._2))));
+				.map(pair -> Answer.of(token, pair._1, Condition.capture(answer, pair._2)));
 	}
 }

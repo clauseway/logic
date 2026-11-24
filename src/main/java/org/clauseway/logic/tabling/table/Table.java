@@ -7,8 +7,6 @@ import org.clauseway.logic.solving.Call;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
-import org.clauseway.logic.solving.Residues;
-import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
 import java.util.Collection;
@@ -67,18 +65,6 @@ public class Table implements Packaged {
 	public Knowledge initialize(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
 		return callerPkg.updateStore(Measures.class, Measures::one).putStore(InBody.MARKER);
-	}
-
-	/**
-	 * The body derived an answer: what the cell caches for its term. One
-	 * derivation is one piece, the region it holds in at the running value
-	 * it carries, presence alone when the package threads none; a ground
-	 * answer with every measure at its best is the cell's 1.
-	 */
-	public Condition capture(Knowledge answerPkg, Residues residues) {
-		return Condition.of(residues, answerPkg.getStores().get(Measures.class)
-				.map(Measures.class::cast)
-				.getOrElse(Measures.PRESENCE));
 	}
 
 	// ---- entries ----
