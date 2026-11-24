@@ -33,10 +33,11 @@ public class Answer<R> {
 	 * The guard dropped: asserts UNCONDITIONALLY what was derived under a
 	 * condition — a deliberate strengthening of the claim, owned entirely
 	 * by the caller, never performed silently. The explicit bridge from a
-	 * caveated read to a strict write.
+	 * caveated read to a strict write. The value stays: the answer holds
+	 * everywhere at the best value any of its regions held.
 	 */
 	public Answer<R> unconditional() {
-		return new Answer<>(relation, reified, Condition.ONE);
+		return new Answer<>(relation, reified, condition.unconditional());
 	}
 
 	/**

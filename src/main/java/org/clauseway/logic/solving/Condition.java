@@ -129,6 +129,14 @@ public final class Condition implements Semilattice<Condition> {
 		return pieces.size() == 1 && pieces.get(0)._1.isTrue();
 	}
 
+	/**
+	 * The regions dropped: one piece that holds everywhere, at the best
+	 * value any region held. A condition with no piece stays absent.
+	 */
+	public Condition unconditional() {
+		return of(semiring, Residues.TRUE, pieces.map(piece -> piece._2).fold(semiring.zero(), semiring::plus));
+	}
+
 	/** The regions with their values, in arrival order. */
 	public Vector<Tuple2<Residues, Measures>> pieces() {
 		return pieces;

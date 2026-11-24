@@ -1,11 +1,13 @@
 package org.clauseway.logic.solving;
 
 // ABOUTME: Pins the Answer artifact, Call's dual: value equality over the
-// ABOUTME: whole triple and unconditional() dropping the guard to ONE.
+// ABOUTME: whole triple and unconditional() dropping the guard and keeping the value.
 
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.clauseway.functional.algebra.BoundedSemiring;
+import org.clauseway.functional.algebra.Semirings;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.logic.unification.terms.Reified;
 import org.junit.Test;
@@ -33,6 +35,19 @@ public class AnswerTest {
 		assertThat(stripped.getCondition()).isSameAs(Condition.ONE);
 		assertThat(stripped.getRelation()).isEqualTo("rel");
 		assertThat(stripped.getReified()).isEqualTo(guarded.getReified());
+	}
+
+	@Test
+	public void unconditionalKeepsTheBestValueOfTheRegions() {
+		Measure<Long> cost = Measure.of(AnswerTest.class, "cost", Semirings.MIN_PLUS);
+		BoundedSemiring<Measures> costs = Measures.boundedProduct(cost);
+		Condition dearInOneWindow = Condition.of(costs, Span.factor(3L, 6L), costs.one().with(cost, 300L));
+		Condition cheapInAnother = Condition.of(costs, Span.factor(20L, 30L), costs.one().with(cost, 250L));
+		Answer<String> guarded = Answer.of("rel", (Reified<?>) lval(Tuple.of("alice")),
+				dearInOneWindow.or(cheapInAnother));
+
+		assertThat(guarded.unconditional().getCondition())
+				.isEqualTo(Condition.of(costs, Residues.TRUE, costs.one().with(cost, 250L)));
 	}
 
 	@Test
