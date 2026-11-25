@@ -206,6 +206,37 @@ public final class Propagation {
 	}
 
 	/**
+	 * One family commits its constraints before {@code x} is reified: its
+	 * store answers {@link Factor#enforce}. An unchanged answer hands the
+	 * package on as it is; a revision starts a drain, routed as a trigger's
+	 * is. A family with no store in the package has nothing to commit.
+	 * Refused while a drain is in flight: an answer leaves a settled package.
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static Goal enforce(Class<?> family, Term<?> x) {
+		return s -> {
+			if (s.getStores().get(Agenda.class).isDefined()) {
+				throw new IllegalStateException("enforce while propagation is in flight: "
+						+ family.getSimpleName() + " may only commit a settled package");
+			}
+			Constraint<?> cs = constraintStores(s)
+					.filter(store -> store.getFactor().getClass() == family)
+					.findFirst()
+					.orElse(null);
+			if (cs == null) {
+				return Cont.just(s);
+			}
+			return k -> Agenda.getRevisionFiber("Propagation.Enforce", cs, s,
+							(Fiber<Revision>) ((Factor) cs.getFactor()).enforce(cs.getTheory(), x, s))
+					.flatMap(revision -> revision.<Cont<Knowledge, Nothing>> match(
+									() -> Cont.complete(Nothing.nothing()),
+									() -> Cont.just(s),
+									upd -> drain().apply(queue(landed(s.putStore(Agenda.empty()), cs, upd), upd)))
+							.apply(k));
+		};
+	}
+
+	/**
 	 * Folds a trigger over the constraint stores as one fiber: each store answers
 	 * a {@link Revision} — at most its own factor swapped — possibly across many
 	 * deferred steps (the store's scheduling choice); the driver routes the
@@ -398,11 +429,18 @@ public final class Propagation {
 	 * goals splice as plain search — every trigger inside them starts a fresh drain.
 	 */
 	private static Goal drain() {
-		return drainItems(s -> {
-			Agenda agenda = (Agenda) s.getStores().get(Agenda.class).get();
-			return Conjunction.of(agenda.runs())
-					.apply(s.withoutStore(Agenda.class));
-		});
+		return drainItems(Propagation::spliced);
+	}
+
+	/**
+	 * Phase 2 of a drain: the agenda removed, the collected runs spliced as
+	 * plain search. A lone run is applied as it is: a conjunction of one
+	 * would add its own steps and nothing else.
+	 */
+	private static Cont<Knowledge, Nothing> spliced(Knowledge s) {
+		List<Goal> runs = agendaOf(s).runs();
+		return (runs.size() == 1 ? runs.head() : Conjunction.of(runs))
+				.apply(s.withoutStore(Agenda.class));
 	}
 
 	/** Parked suspensions — persistent, branch-local, driver-owned. */
@@ -564,6 +602,10 @@ public final class Propagation {
 		private Agenda(List<Item> items, List<Goal> runs) {
 			this.items = items;
 			this.runs = runs;
+		}
+
+		static Agenda empty() {
+			return new Agenda(List.empty(), List.empty());
 		}
 
 		static Agenda seeded(Item first) {

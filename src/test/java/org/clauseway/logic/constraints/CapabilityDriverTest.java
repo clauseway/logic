@@ -41,9 +41,16 @@ public class CapabilityDriverTest {
 	/** A test-only constraint domain that emits configured inferences on every prefix. */
 	private static abstract class EmittingFactor implements Factor<EmittingFactor> {
 		final BiFunction<Prefix, Knowledge, Revision> reaction;
+		final BiFunction<Term<?>, Knowledge, Revision> enforcement;
 
 		EmittingFactor(BiFunction<Prefix, Knowledge, Revision> reaction) {
+			this(reaction, (x, state) -> Revision.unchanged());
+		}
+
+		EmittingFactor(BiFunction<Prefix, Knowledge, Revision> reaction,
+				BiFunction<Term<?>, Knowledge, Revision> enforcement) {
 			this.reaction = reaction;
+			this.enforcement = enforcement;
 		}
 
 		@Override
@@ -52,8 +59,8 @@ public class CapabilityDriverTest {
 		}
 
 		@Override
-		public <T> Goal enforce(Term<T> x) {
-			return Goal.success();
+		public <T> Fiber<Revision> enforce(Theory<EmittingFactor> theory, Term<T> x, Knowledge state) {
+			return Fiber.done(enforcement.apply(x, state));
 		}
 
 		@Override
@@ -72,6 +79,10 @@ public class CapabilityDriverTest {
 	private static final class FactorA extends EmittingFactor {
 		FactorA(BiFunction<Prefix, Knowledge, Revision> r) {
 			super(r);
+		}
+
+		FactorA(BiFunction<Prefix, Knowledge, Revision> r, BiFunction<Term<?>, Knowledge, Revision> enforcement) {
+			super(r, enforcement);
 		}
 	}
 
@@ -194,5 +205,65 @@ public class CapabilityDriverTest {
 				.anyMatch(c -> c.getSimpleName().equals("Agenda")))
 				.as("a spliced run sees no agenda")
 				.isFalse();
+	}
+
+	private static FactorA quiet() {
+		return new FactorA((prefix, state) -> Revision.unchanged());
+	}
+
+	@Test(timeout = 5000)
+	public void aBindingEnforceInfersReachesTheAnswer() {
+		Unifiable<Long> q = lvar();
+
+		Knowledge root = root(new FactorA((prefix, state) -> Revision.unchanged(),
+				(x, state) -> updated(quiet())
+						.withInferred(Prefix.binding(state.substitution(), q.asVar().get(), lval(1L)).get())));
+
+		assertThat(Query.of(Goal.success()).from(root).on(BreadthFirstScheduler::new).solve(q)
+				.map(Term::get))
+				.containsExactly(1L);
+	}
+
+	@Test(timeout = 5000)
+	public void enforceReplacesItsOwnEntryAndItsRunBranchesTheAnswer() {
+		Unifiable<Long> q = lvar();
+		Knowledge[] seen = new Knowledge[1];
+		Goal probe = s -> {
+			seen[0] = s;
+			return Cont.just(s);
+		};
+		FactorA replacement = quiet();
+
+		Knowledge root = root(new FactorA((prefix, state) -> Revision.unchanged(),
+				(x, state) -> updated(replacement)
+						.withSuspend(Suspension.of(Collections.emptyList(), st -> true,
+								probe.and(q.unifies(1L).or(q.unifies(2L)))))));
+
+		assertThat(Query.of(Goal.success()).from(root).on(BreadthFirstScheduler::new).solve(q)
+				.map(Term::get))
+				.containsExactlyInAnyOrder(1L, 2L);
+		// the run saw the entry the revision named, and no agenda
+		assertThat(((Constraint<?>) seen[0].getStores().get(FactorA.class).get()).getFactor()).isSameAs(replacement);
+		assertThat(seen[0].getStores().keySet().toJavaStream()
+				.anyMatch(c -> c.getSimpleName().equals("Agenda")))
+				.isFalse();
+	}
+
+	@Test(timeout = 5000)
+	public void enforceThatFailsEndsTheBranch() {
+		Knowledge root = root(new FactorA((prefix, state) -> Revision.unchanged(),
+				(x, state) -> Revision.fail()));
+
+		assertThat(solutions(root)).isEqualTo(0);
+	}
+
+	@Test(timeout = 5000)
+	public void enforceIsRefusedWhilePropagationIsInFlight() {
+		Unifiable<Long> q = lvar();
+		Knowledge inFlight = root(quiet()).putStore(Propagation.Agenda.empty());
+
+		assertThatThrownBy(() -> Propagation.enforce(FactorA.class, q).apply(inFlight))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("in flight");
 	}
 }
