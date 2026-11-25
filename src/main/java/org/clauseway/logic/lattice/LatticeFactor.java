@@ -5,6 +5,7 @@ package org.clauseway.logic.lattice;
 
 import static org.clauseway.logic.unification.terms.LVal.lval;
 
+import java.util.Comparator;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.functional.fibers.Cont;
@@ -402,27 +403,21 @@ public abstract class LatticeFactor<L extends Domain<L>, S extends LatticeFactor
 	 * points that never branch at all. Pricing is an order, not a gate:
 	 * survivors priced at the barrier still ground when they are all that is
 	 * left. Only the narrowest survivor is asked how it grounds; the others
-	 * are priced and nothing more. Its revision retires it — that is what
-	 * ends the rounds — and no survivor at all answers unchanged.
+	 * are priced and nothing more. The rounds end when the store lists no
+	 * survivor: that round answers unchanged.
 	 */
 	protected <T> Fiber<Revision> groundNarrowestFirst(Term<T> x,
 			List<Tuple2<Long, Supplier<Fiber<Revision>>>> survivors) {
-		Tuple2<Long, Supplier<Fiber<Revision>>> narrowest = null;
-		for (Tuple2<Long, Supplier<Fiber<Revision>>> candidate : survivors) {
-			if (narrowest == null || candidate._1 < narrowest._1) {
-				narrowest = candidate;
-			}
-		}
-		if (narrowest == null) {
-			return Fiber.done(Revision.unchanged());
-		}
 		Suspension again = Suspension.of(Collections.emptyList(), ripe -> true,
 				Propagation.enforce(getClass(), x));
-		return narrowest._2.get()
-				.map(grounding -> grounding.match(
-						Revision::fail,
-						Revision::unchanged,
-						grounded -> grounded.withSuspend(again)));
+		return survivors.stream()
+				.min(Comparator.comparing(Tuple2::_1))
+				.map(narrowest -> narrowest._2.get()
+						.map(grounding -> grounding.match(
+								Revision::fail,
+								Revision::unchanged,
+								grounded -> (Revision) grounded.withSuspend(again))))
+				.orElseGet(() -> Fiber.done(Revision.unchanged()));
 	}
 
 	/** The cascade's landing: fail, unchanged, or the revision. */

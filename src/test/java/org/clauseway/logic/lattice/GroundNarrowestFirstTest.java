@@ -53,7 +53,7 @@ public class GroundNarrowestFirstTest {
 				grounded.add(target);
 				return Cont.just(s);
 			};
-			return Fiber.done(Revision.updated(Constraint.of(spent(theory, target), this))
+			return Fiber.done(Revision.updated(Constraint.of(theory, this))
 					.withSuspend(Suspension.of(Collections.emptyList(), ripe -> true,
 							mark.and(values.getValues().toJavaStream()
 									.map(value -> unified(target, value))
