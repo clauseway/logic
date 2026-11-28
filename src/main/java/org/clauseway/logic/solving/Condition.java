@@ -65,8 +65,12 @@ public final class Condition implements Semilattice<Condition> {
 	private final HashMap<Residues, Measures> members;
 
 	private Condition(Vector<Tuple2<Residues, Measures>> pieces) {
+		this(pieces, HashMap.ofEntries(pieces));
+	}
+
+	private Condition(Vector<Tuple2<Residues, Measures>> pieces, HashMap<Residues, Measures> members) {
 		this.pieces = pieces;
-		this.members = HashMap.ofEntries(pieces);
+		this.members = members;
 	}
 
 	/** One derivation's region, present; the TRUE conjunct is {@link #ONE}. */
@@ -177,46 +181,68 @@ public final class Condition implements Semilattice<Condition> {
 	 * lie inside its region nor are covered by it.
 	 */
 	private Condition orPiece(Residues region, Measures arriving) {
-		int at = pieces.indexWhere(piece -> same(piece._1, region));
+		// each held piece is compared with the region once; every question below reads the answer
+		Vector<Standing> standings = pieces.map(piece -> Standing.of(piece._1, region));
+		int at = members.containsKey(region)
+				? pieces.indexWhere(piece -> piece._1.equals(region))
+				: standings.indexOf(Standing.SAME);
 		// what a point of this region is worth before the arrival
-		Option<Measures> covered = at >= 0 ? Option.of(pieces.get(at)._2) : sumOfSubsumers(pieces, region);
+		Option<Measures> covered = at >= 0 ? Option.of(pieces.get(at)._2) : sumOfWider(standings);
 		Measures value = covered.map(worth -> worth.plus(arriving)).getOrElse(arriving);
 		if (covered.contains(value) || arriving.isZero()) {
 			return this;
 		}
-		Vector<Tuple2<Residues, Measures>> grown = at >= 0
-				? pieces.update(at, Tuple.of(pieces.get(at)._1, value))
-				: pieces.append(Tuple.of(region, value));
-		Vector<Tuple2<Residues, Measures>> kept = Vector.empty();
-		for (Tuple2<Residues, Measures> piece : grown) {
-			if (narrower(piece._1, region)) {
-				// a narrower piece lies inside the arrival's region, so it takes the arrival in
-				Measures inside = piece._2.plus(arriving);
-				if (!sumOfSubsumers(grown, piece._1).contains(inside)) {
-					kept = kept.append(Tuple.of(piece._1, inside));
-				}
-			} else {
-				kept = kept.append(piece);
-			}
+		Tuple2<Residues, Measures> piece = Tuple.of(at >= 0 ? pieces.get(at)._1 : region, value);
+		Vector<Tuple2<Residues, Measures>> grown = at >= 0 ? pieces.update(at, piece) : pieces.append(piece);
+		if (!standings.contains(Standing.NARROWER)) {
+			return new Condition(grown, members.put(piece._1, piece._2));
 		}
-		return new Condition(kept);
+		return new Condition(grown.zipWithIndex().flatMap(held ->
+				held._2 < standings.size() && standings.get(held._2) == Standing.NARROWER
+						? takingIn(grown, held._1, arriving)
+						: Vector.of(held._1)));
+	}
+
+	/**
+	 * A narrower piece lies inside the arrival's region, so it takes the
+	 * arrival in; it is dropped when the wider pieces already give that value.
+	 */
+	private static Vector<Tuple2<Residues, Measures>> takingIn(
+			Vector<Tuple2<Residues, Measures>> grown, Tuple2<Residues, Measures> piece, Measures arriving) {
+		Measures inside = piece._2.plus(arriving);
+		return sumOfSubsumers(grown, piece._1).contains(inside)
+				? Vector.empty()
+				: Vector.of(Tuple.of(piece._1, inside));
+	}
+
+	/** The ⊕ of the values of the pieces standing wider; none when no piece does. */
+	private Option<Measures> sumOfWider(Vector<Standing> standings) {
+		return pieces.zip(standings)
+				.filter(held -> held._2 == Standing.WIDER)
+				.map(held -> held._1._2)
+				.reduceOption(Measures::plus);
 	}
 
 	/** The ⊕ of the values of every piece strictly wider than {@code region}; none when no piece is. */
 	private static Option<Measures> sumOfSubsumers(Vector<Tuple2<Residues, Measures>> candidates, Residues region) {
 		return candidates
-				.filter(candidate -> narrower(region, candidate._1))
+				.filter(candidate -> Standing.of(candidate._1, region) == Standing.WIDER)
 				.map(Tuple2::_2)
 				.reduceOption(Measures::plus);
 	}
 
-	/** Strictly inside: contained, and not the same region. */
-	private static boolean narrower(Residues inner, Residues outer) {
-		return inner.leq(outer) && !outer.leq(inner);
-	}
+	/** How a held region stands to another: the two containments, each asked once. */
+	private enum Standing {
+		SAME, WIDER, NARROWER, APART;
 
-	private static boolean same(Residues a, Residues b) {
-		return a.equals(b) || a.leq(b) && b.leq(a);
+		static Standing of(Residues held, Residues region) {
+			boolean covers = region.leq(held);
+			boolean covered = held.leq(region);
+			if (covers) {
+				return covered ? SAME : WIDER;
+			}
+			return covered ? NARROWER : APART;
+		}
 	}
 
 	/** The constraint ring whose 1 is {@code one}; star is degenerate through {@link BoundedSemiring}. */
