@@ -181,19 +181,45 @@ public final class Condition implements Semilattice<Condition> {
 	 * lie inside its region nor are covered by it.
 	 */
 	private Condition orPiece(Residues region, Measures arriving) {
+		if (arriving.isZero()) {
+			return this;
+		}
 		// each held piece is compared with the region once; every question below reads the answer
 		Vector<Standing> standings = pieces.map(piece -> Standing.of(piece._1, region));
 		int at = members.containsKey(region)
 				? pieces.indexWhere(piece -> piece._1.equals(region))
 				: standings.indexOf(Standing.SAME);
-		// what a point of this region is worth before the arrival
-		Option<Measures> covered = at >= 0 ? Option.of(pieces.get(at)._2) : sumOfWider(standings);
-		Measures value = covered.map(worth -> worth.plus(arriving)).getOrElse(arriving);
-		if (covered.contains(value) || arriving.isZero()) {
+		return at >= 0 ? orHeld(at, arriving, standings) : orFresh(region, arriving, standings);
+	}
+
+	/** The region is held: its piece takes the arrival in, and nothing changes when that moves no value. */
+	private Condition orHeld(int at, Measures arriving, Vector<Standing> standings) {
+		Tuple2<Residues, Measures> held = pieces.get(at);
+		Measures value = held._2.plus(arriving);
+		if (value.equals(held._2)) {
 			return this;
 		}
-		Tuple2<Residues, Measures> piece = Tuple.of(at >= 0 ? pieces.get(at)._1 : region, value);
-		Vector<Tuple2<Residues, Measures>> grown = at >= 0 ? pieces.update(at, piece) : pieces.append(piece);
+		Tuple2<Residues, Measures> piece = Tuple.of(held._1, value);
+		return grown(pieces.update(at, piece), piece, arriving, standings);
+	}
+
+	/**
+	 * The region is not held: its points are worth what the wider pieces
+	 * give, and it becomes a piece only when the arrival improves on that.
+	 */
+	private Condition orFresh(Residues region, Measures arriving, Vector<Standing> standings) {
+		Option<Measures> covered = sumOfWider(standings);
+		Measures value = covered.map(worth -> worth.plus(arriving)).getOrElse(arriving);
+		if (covered.contains(value)) {
+			return this;
+		}
+		Tuple2<Residues, Measures> piece = Tuple.of(region, value);
+		return grown(pieces.append(piece), piece, arriving, standings);
+	}
+
+	/** The pieces with the arrival placed, every narrower piece taking it in. */
+	private Condition grown(Vector<Tuple2<Residues, Measures>> grown, Tuple2<Residues, Measures> piece,
+			Measures arriving, Vector<Standing> standings) {
 		if (!standings.contains(Standing.NARROWER)) {
 			return new Condition(grown, members.put(piece._1, piece._2));
 		}
