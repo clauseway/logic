@@ -67,18 +67,14 @@ The combination is the point — these rarely live in one system:
   derived; a conditional one delivers final at completion. FD and nogood
   knowledge ride keys and answers alike, and a wider cached call serves
   narrower ones through the same ring.
-- **Weighted inference** — attach a weight to any branch (`factor`) and the
-  same program answers quantitative questions: how many solutions (counting),
-  how likely (probability), cheapest path (min-plus), best derivation
-  (Viterbi), and *which facts, combined how* (provenance — the answer's
-  lineage as a regular expression). Rings compose in one product store, so one
-  pass computes several at once. Two tabled strategies, chosen by the ring's
-  TYPE: bounded semirings stream through the fixpoint (`solveBounded`); closed
-  semirings defer to the seal, where **recursion is solved, not run** —
-  a cyclic relation is read off as a linear equation system and its
-  infinitely many derivations are summed in closed form by Kleene star
-  (`solveClosed`). "Probability a retry loop ever succeeds" is one query,
-  answered exactly — the geometric series, not a truncated simulation.
+- **Weighted inference** — a rule states a value for a named `Measure` on any
+  branch (`factor`), a query names the measures it computes (`weighted`), and
+  the same program answers quantitative questions: cheapest path (min-plus),
+  most reliable route (Viterbi), whether an answer is proven at all (boolean).
+  Each measure keeps its own running value, so one pass computes several at
+  once. A measure's ring is a bounded semiring (`1 ⊕ a = 1`): the best value
+  cannot move, so values settle through a tabled recursion and the cheapest
+  route over a cyclic network is one terminating query.
 - **A self-planning optimizer** — every priceable goal declares the maximum
   number of answers it can emit; conjunctions sort cheapest-first around
   barriers, dead branches price to zero before they spawn, and a tabled call's
@@ -114,12 +110,10 @@ The engine's core claims are algebraic, and the code enforces them mechanically:
 - Optional semiring capabilities are **types**, not flags: `IdempotentSemiring`
   (the dedup license), `ClosedSemiring` (Kleene star — "no closure" is
   unrepresentable), `BoundedSemiring` (`a⊕1=1`, hence `a*=1` — the exact
-  threshold at which streaming through a cycle terminates, and the type the
-  streaming path demands), `SuperiorSemiring` (best-first commitment). Call
-  sites that need a capability demand it in their signature — which is how
-  the engine picks stream-vs-star per solve, visibly, at the call site. The
-  same idea runs the front door: `weighted(ring)` picks the tabling mode by
-  the ring's static type.
+  threshold at which streaming through a cycle terminates), `SuperiorSemiring`
+  (best-first commitment). Call sites that need a capability demand it in
+  their signature: a `Measure` is built over a `BoundedSemiring`, so a value
+  that would not settle through a tabled cycle is unrepresentable.
 - The weighted witnesses are law-checked like everything else — including
   `Provenance`, the free closed semiring (regular expressions), whose star
   laws hold up to *language* equivalence; the law kit takes the equivalence
@@ -259,44 +253,41 @@ is a lookup, not a search.
 ### Weighted answers
 
 ```java
-// two routes A→D; ask for count and cost IN ONE PASS
-Goal viaB = mid.unifies("B").and(factor(MIN_PLUS, 1L)).and(factor(MIN_PLUS, 5L));
-Goal viaC = mid.unifies("C").and(factor(MIN_PLUS, 2L)).and(factor(MIN_PLUS, 2L));
+// a measure is declared once: its identity, and the ring its values combine under
+Measure<Long> COST = Measure.of(Routes.class, "cost", Semirings.MIN_PLUS);
 
-SemiringStore total = Weights.solve(viaB.or(viaC),
-        SemiringStore.product(COUNTING, MIN_PLUS), BreadthFirstScheduler::new);
-total.get(COUNTING);   // 2 routes
-total.get(MIN_PLUS);   // 4 — the cheaper one
+// two routes A→D, each stating the cost of its legs
+Goal viaB = mid.unifies("B").and(COST.factor(1L)).and(COST.factor(5L));
+Goal viaC = mid.unifies("C").and(COST.factor(2L)).and(COST.factor(2L));
+
+Query.of(viaB.or(viaC)).weighted(COST).select(mid).all().rows()
+        .forEach(row -> row.value(COST));   // 6 via B, 4 via C — one row per derivation
 ```
 
-`factor` multiplies a weight along a derivation; `⊕` combines rival
-derivations; the ring decides what those mean. Through a *tabled* recursion the
-ring's type picks the strategy: a `BoundedSemiring` streams
-(`solveBounded` — min-plus shortest paths over cyclic graphs), a
-`ClosedSemiring` waits for completion and solves the recursion as equations
-(`solveClosed`):
+`factor` multiplies a value along a derivation; `⊕` combines rival
+derivations of one answer; the measure's ring decides what those mean. A
+factor for a measure the query does not name is inert: a rule states what it
+knows, the query decides what to compute. Through a *tabled* recursion the
+answer cell folds by `⊕` while the table fills, so each answer leaves at its
+best value:
 
 ```java
-// retry loop: succeed now (1/6) or pay a step (5/6) and loop.
-// P(ever succeeds)? The star sums the geometric series: exactly 1.0.
-// PROB is user-defined — probability (+,×) with star a* = 1/(1−a); it is
-// kept out of Semirings deliberately (⊕-as-probability is only sound over
-// DISJOINT derivations, and that is the user's claim to make)
-Tabled<Tuple1<Unifiable<Integer>>> ever = Tabling.defineRecursive(self -> t ->
-        t.apply(x -> x.unifies(1).and(factor(PROB, 1.0 / 6))
-                .or(x.unifies(1).and(factor(PROB, 5.0 / 6))
-                        .and(defer(() -> self.apply(t))))));
+// edge(x, y) states each leg with its cost: ... .and(COST.factor(5L))
+Tabled<Tuple2<Unifiable<String>, Unifiable<String>>> path =
+        Tabling.defineRecursive(self -> args -> args.apply((x, y) ->
+                edge(x, y).or(defer(() -> {
+                    Unifiable<String> z = lvar();
+                    return edge(x, z).and(self.apply(Tuple.of(z, y)));
+                }))));
 
-Weights.solveClosed(ever.apply(Tuple.of(lval(1))), out,
-        SemiringStore.closedProduct(PROB), BreadthFirstScheduler::new);
-// one answer, weight 1.0 — infinitely many derivations, summed in closed form
+Query.of(path.apply(Tuple.of(lval("a"), dest))).weighted(COST).select(dest).rows()
+        .forEach(row -> row.value(COST));   // each destination at its cheapest cost
 ```
 
-Under `PROVENANCE` the same query returns the *shape* of all those derivations
-as a finite regular expression (`step*·base`) — an executable audit trail for a
-recursive answer. Mutual recursion works (the coupled calls are solved as one
-matrix); nonlinear recursion (two recursive calls in one clause) is refused
-loudly — star closes linear systems only.
+A worse value arriving changes nothing, so a network with a cycle seals like
+any other. A count or a total over routes is asked of the model: the route
+becomes a column, each route is then its own answer, and the total is a fold
+over the distinct answers (`RouteTotalsTest`).
 
 ### The optimizer, the tracer, the profiler — slots
 
@@ -341,8 +332,7 @@ relation, run it backwards, enumerate fairly), configurators and rule engines
 Datalog-style queries over in-memory data — negation included, type checkers
 and program analyses for DSLs, puzzle-class constraint search and procedural
 generation. The weighted layer adds the algebraic-path-problem family over the
-same programs — shortest/most-reliable/bottleneck routes, route counting,
-Markov absorption probabilities, lineage audits of recursive answers — one
+same programs — shortest, most-reliable and bottleneck routes — one
 relation text, many rings.
 
 Scale honestly: bounds-consistency FD over tens-to-hundreds of variables, search
@@ -379,9 +369,9 @@ solver (no global constraints yet; the extension point below is where they'd go)
 - **Tabling** rides the fiber substrate's two primitives (in `functional`):
   a `Scope`, whose monotone counters detect quiescence — the seal — and a
   `Channel`, a monotone value that grows and wakes parked consumers. The
-  answer cell is one `JoinMap` from reified answer terms to values in the
-  mode's semiring — a `Condition` (the region an answer is proven on) for
-  plain and TCLP tabling, the weight ring for weighted — with an ascent log
+  answer cell is one `JoinMap` from reified answer terms to `Condition`
+  values — the regions an answer is proven on, each with the `Measures`
+  value proven there — with an ascent log
   both reader kinds cursor. Delivery timing is the values' own finality: a
   value at ⊕'s top streams on arrival, anything below waits for the seal.
   A tabled body runs as an **anonymous master** (detached work billed to
@@ -390,12 +380,10 @@ solver (no global constraints yet; the extension point below is where they'd go)
   The concurrency contract — the lock graph and the three invariants that
   keep completion sound under the fork/join scheduler — is written down in
   `table-completion.md` §6a and guarded by a dedicated parallel stress test.
-- **Weighted tabling** is a strategy seam (`TablingMode`) on that skeleton:
-  `Streaming` folds values through the fixpoint; the weight package's
-  `Closed` mode explores structure only, records each derivation as a base
-  or an edge of a first-class equation graph, and at each seal runs
-  Floyd–Warshall/Kleene over the sealed closure and replays the reader
-  chains with the solved values.
+- **Weighted tabling** is that same cell and no second mode: a derivation's
+  running `Measures` is captured with its region at produce, `⊕` keeps the
+  best value per region as answers arrive, and a body that reads an answer
+  multiplies that region's value into its own.
 
 The design record lives in `docs/` — `vision.md` (the north star and
 roadmap) and `method.md` (how the design process works) at the top,
@@ -405,9 +393,9 @@ work, `shelved/` for sketches waiting on their triggers. Start with
 then `condition.md` (the constraint ring: answers as semiring values),
 `solving.md` (the front door), `constraint-kernel.md` (the constraint
 engine as shipped), `design/nogood-store.md` (negative knowledge),
-`table-completion.md` (tabling's completion machinery), and
-`star-tabling.md` (closed-semiring tabling: why streaming diverges, how
-star closes it). `CLAUDE.md` carries the working-on-this map: landmines,
+and `table-completion.md` (tabling's completion machinery).
+`shelved/star-tabling.md` holds closed-semiring tabling, a mode the
+engine does not carry. `CLAUDE.md` carries the working-on-this map: landmines,
 seams, backlog.
 
 ## Status

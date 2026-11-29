@@ -1,6 +1,10 @@
 # A sealed table consumes as ONE disjunct — replay on the imposition spectrum
 
-- **status**: argued — the human's design (August 2026), no code
+- **status**: argued — the human's design (August 2026), no code.
+  As of November 29 2026 the closed mode is removed (see
+  closed-mode-removal.md): the mode split below has one side left, and
+  the zip site it names, a consumer that already waits for the seal, is
+  the outside reader
 - **evidence held**: derivation; the pieces rest on shipped machinery
   (Closed mode already waits for the seal; answers already cross as
   deltas through the posting answers' own rename; the trial's straight

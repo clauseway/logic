@@ -12,6 +12,10 @@ its shelved side-note (goals as a semiring; tabled as its star — this doc is
 that note developed for the closed case), `semiring-inference.md` (the weighted
 frame), `goals-as-data.md` (the Program front door this deliberately does NOT
 require).
+NOVEMBER 29 2026: the closed mode this design rides (`solveClosed`,
+`StarSolve`, `DependencyGraph`, `SemiringStore`) is removed — see
+`notes/closed-mode-removal.md`; `star-tabling.md` is beside this file in
+`shelved/`. Unshelving this design means rebuilding that machinery first.
 AUGUST 2026 UPDATE (the human's identification): the value carrier here IS
 `condition.md`'s ring with suspension factors — (actuals, template) is the
 suspension transcription (name + watched terms, body by contract; the

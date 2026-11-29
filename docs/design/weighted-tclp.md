@@ -1,7 +1,12 @@
 # Weighted TCLP
 
 **Status: DESIGN (Aug 2026).** Nothing is built; every stage is gated on
-a customer and carries its receipts. The load-bearing claim:
+a customer and carries its receipts. As of November 29 2026 the closed mode 
+and the `weight` package are removed: values are `Measure`s over bounded rings, 
+asked with `Query.weighted(measure…)`; see notes/closed-mode-removal.md. 
+The closed fold of §4 and §§6–9, and every
+step that runs `StarSolve`, has no machinery to stand on; the streaming
+fold is the one schedule the engine has. The load-bearing claim:
 
 > Every weighted TCLP mode has ONE SEMANTIC pipeline: uncompress the
 > anonymized answer package, fold the semiring values, group, compress,
@@ -129,7 +134,8 @@ content of the schedule split in §4.
 ## 4. The fold schedules
 
 The pipeline is fixed; the schedules differ in when the fold runs and
-which carrier admits it. The engine's public surface today: solveBounded
+which carrier admits it. The engine's public surface in August 2026
+(removed since, see the status line): solveBounded
 (BoundedSemiring, direct streaming), solveClosed (ClosedSemiring,
 presence exploration + graph + StarSolve), plain solve/solveEach
 (arbitrary Semiring, tabling refused). Capture-at-produce — each

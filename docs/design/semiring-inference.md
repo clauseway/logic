@@ -4,7 +4,12 @@
 `factor`, `SemiringStore`, `solve`/`solveEach`, bounded streaming and
 closed/star tabling; see `star-tabling.md` and `condition.md` for the
 as-built forms, which unified the weighted cell with TCLP's answer
-carrier). The later phases (MAP, gradient learning) remain design. It describes how to generalize the engine from "find solutions" to "compute a
+carrier). As of November 29 2026 the closed mode and the `weight` package are removed: 
+values are `Measure`s over bounded rings, asked with `Query.weighted(measure…)`; 
+see notes/closed-mode-removal.md; `star-tabling.md` is in `shelved/`, and the API
+this document shows (`Weights`, `SemiringStore`, `solveClosed`) is the July 2026 record. 
+The later phases (MAP, gradient learning) remain design. It describes how to generalize the 
+engine from "find solutions" to "compute a
 weighted value over all proofs" — which yields counting, probability (Bayesian inference),
 shortest-path, most-probable-proof (MAP), provenance, and gradient-based learning, all as
 instances of one small abstraction. Read this top to bottom before starting; do the phases

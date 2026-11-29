@@ -1,71 +1,90 @@
 # Tabling needs one mode — the closed mode can go
 
-- **status**: argued — a design conversation (November 22–23 2026), no
-  code removed
-- **evidence held**: derivation, plus a reading of the weight package,
-  `TablingMode`, `Table`, `Tabling` and `Query` on November 23 2026, on
-  the branch `weighted-condition`. A search of pldb, cargo, library and
-  the tutorial for `solveClosed`, `Weights`, `SemiringStore` and the
-  weight package found no use. A reading of `Semirings` in `functional`
-  for which rings are closed. Nothing was run for this note. The prior
-  art below is recalled from memory, not looked up
+- **status**: built — argued in a design conversation (November 22–23
+  2026), removed on the branch `remove-closed-mode` (November 24–29
+  2026), not merged. Obligations 6 and 8 are open, and five deleted
+  tests outside the mode await the human's word (obligation 1)
+- **evidence held**: the removal is three commits on that branch:
+  `d047417` (the closed mode), `aa9aa95` (`SemiringStore` becomes
+  `Measures`) and `749412b` (the weight package). Tested: logic 1010
+  green, pldb 329 green on its branch `one-condition-cell`; cargo,
+  library and the tutorial green against both, with no source change
+  (November 29 2026). Measured: the scratch timing of obligation 3,
+  within noise of develop after `2b24a18` ("A piece joining a condition
+  compares each held piece once"). The argument below was written before
+  the removal, from a reading of the weight package, `TablingMode`,
+  `Table`, `Tabling` and `Query` on November 23 2026 and a search of
+  pldb, cargo, library and the tutorial that found no use of the mode;
+  it speaks of the mode in the present tense and is left as written.
+  The prior art below is recalled from memory, not looked up
 - **imports**: TablingMode, Streaming, Closed / star tabling,
-  solveBounded / solveClosed, BoundedSemiring, ClosedSemiring, JoinMap,
   Condition, seal, group seal, reader, inside vs outside reader, fold
-  schedule. From `one-cell-two-readers.md`, not yet ratified: piece
+  schedule (the names of what was removed, retired from the glossary in
+  the same change). From `one-cell-two-readers.md`, proposed and not
+  yet ratified: piece
 - **obligations**:
-  1. **The ruling on the tests.** 19 tests exist only for this mode: the
-     14 of `ClosedTablingTest` and the 5 of `StarSolveTest`. Deleting a
-     test needs the human's explicit word. Before that word, check two
-     of them against the bounded path and port what is not covered
-     there: `closedEmitsBaseAnswersLikeBounded` and
-     `composedQueryMultipliesTwoSolvedCalls`.
-  2. **Remove the mode.**
+  1. **The ruling on the tests.** MET. 19 tests existed only for this
+     mode: the 14 of `ClosedTablingTest` and the 5 of `StarSolveTest`.
+     They went with the code, and the human's word followed on
+     November 29 2026: a test of a mode that is deleted goes with it.
+     The bounded path tests the composed case in
+     `WeightedTablingTest.twoCallsOfOneEntryMultiplyItsValue`; that the
+     two tests named for checking were compared one by one is not
+     recorded. Three other test files of the weight package went in the
+     same arc and are not closed mode:
+     - `SemiringStoreLawsTest` (3): `MeasuresLawsTest` holds the law
+       test for the bundle;
+     - `WeightedSolveTest` (6): three live on in
+       `solving/WeightedSolveTest`; three tested totals over
+       derivations under counting and probability, which "What is
+       lost" names, and have no successor;
+     - `WeightedTablingTest` (3): one lives on in
+       `tabling/WeightedTablingTest`; two tested refusals that are
+       gone, because the refused cases work.
+     The five without a successor await the human's word.
+  2. **Remove the mode.** MET, in `d047417`, `aa9aa95` and `749412b`.
      - the classes `Closed`, `StarTabling`, `StarSolve`,
-       `DependencyGraph`, `Recurrent`, `Fragment`, `Node`, `Edge`
-       (546 lines);
+       `DependencyGraph`, `Recurrent`, `Fragment`, `Node`, `Edge`;
      - the doors `Weights.solveClosed`, `Query.weighted(ClosedSemiring)`
        and `SemiringStore.table(ClosedSemiring)`;
-     - `SemiringStore.closedProduct` with its `ClosedProduct`, and the
-       part of `SemiringStoreLawsTest` that checks it.
-  3. **Collapse the seam the mode needed.** In `tabling/`
-     (stop-and-ask). With one implementation left:
-     - `TablingMode` goes and `Streaming`'s four decisions move behind
-       `Table`;
-     - the `pieces` hook and the piece counter on `TableEntry` go: the
-       cell value is always a `WeightedCondition` and can be asked
-       directly;
-     - `caughtUp` goes, and `absorb` loses the entry and the consumed
-       answer, which only the closed mode read;
-     - `Table.of(mode)` goes.
-     The receipt: the suites green, and the scratch timing of
-     November 22 (a 60-node ring, and one term with 300 regions) within
-     noise.
-  4. **The documents, in the same change.**
-     - `reference/star-tabling.md` moves to `shelved/` with a status
-       line naming the last commit that held the code;
-     - the mode is named in `CLAUDE.md`, `README.md`, `vision.md`,
-       `design/semiring-inference.md`, `design/weighted-tclp.md` (the
-       closed oracle of the fold schedule), `reference/condition.md`,
-       `reference/group-seal.md`, `reference/table-completion.md`,
-       `reference/solving.md`, `notes/sealed-table-zip.md` and
-       `notes/call-dependency-graph.md` (the "finer record for one
-       mode" and obligation 2, which compares against it);
+     - `SemiringStore.closedProduct` with its `ClosedProduct`.
+     More went than this item asked: the whole weight package. A value
+     is a `Measures` bundle, a `Measure` states its own factor, and
+     `Query.weighted(measures…)` is the one door.
+  3. **Collapse the seam the mode needed.** MET. `TablingMode` and
+     `Streaming` are gone and their decisions are behind `Table`; the
+     cell value is always a `Condition` whose pieces hold `Measures`;
+     the `pieces` hook, `caughtUp` and `Table.of(mode)` are gone. The
+     receipt: the suites green, and the scratch timing (a 60-node ring,
+     and one term with 300 regions) within noise of develop. The
+     300-region case was about 70% slower until `2b24a18`.
+  4. **The documents, in the same change.** WRITTEN in the pass of
+     November 29 2026, awaiting the human's read-through.
+     - `reference/star-tabling.md` moved to `shelved/`;
+     - the mode's mentions in `CLAUDE.md`, `README.md`, `vision.md`,
+       `design/semiring-inference.md`, `design/weighted-tclp.md`,
+       `reference/condition.md`, `reference/group-seal.md`,
+       `reference/table-completion.md`, `reference/solving.md`,
+       `notes/sealed-table-zip.md` and `notes/call-dependency-graph.md`;
      - the glossary entries **Closed / star tabling**,
-       **solveBounded / solveClosed** and **fold schedule**.
-  5. **Amend `one-cell-two-readers.md`.** It records the human's
-     earlier ruling that the closed mode stays. This note reverses it.
-  6. **Name the release.** Three public doors disappear, so the change
-     is breaking for anyone outside this stack. The version is the
-     human's to name.
-  7. **The receipt for naming what is totalled.** The section of that
-     name is reasoned, not run. A test over a tabled `route` rule that
-     carries its legs as a column: the count of routes and the sum of
-     their probabilities on a network without a cycle, and the same on
-     a network with one once the rule refuses a port already visited.
-  8. **The aggregating literal, and aggregation leaves logic.** The
-     human's ruling (November 28 2026): this is the piece the arc still
-     misses. It replaces obligation 5 of `one-cell-two-readers.md`,
+       **solveBounded / solveClosed** and **fold schedule**, retired.
+  5. **Amend `one-cell-two-readers.md`.** WRITTEN in the same pass: it
+     recorded the human's earlier ruling that the closed mode stays,
+     and now records that this note reversed it.
+  6. **Name the release.** OPEN. The public doors of the weight package
+     disappear, so the change is breaking for anyone outside this
+     stack. The version is the human's to name.
+  7. **The receipt for naming what is totalled.** MET by
+     `tabling/RouteTotalsTest`, three tests over a tabled `route` rule
+     that carries the ports it passes as a column: the count of routes
+     and the total of their chances on a network without a cycle, the
+     same with a leg stated twice (two derivations, one route), and on
+     a network with a cycle once a route passes no port twice. Without
+     that rule the cyclic case does not terminate: the test times out
+     (checked once by hand, November 29 2026, not kept as a test).
+  8. **The aggregating literal, and aggregation leaves logic.** OPEN.
+     The human's ruling (November 28 2026): this is the piece the arc
+     still misses. It replaces obligation 5 of `one-cell-two-readers.md`,
      which said `Aggregate` is rebuilt; it is removed instead. Not
      started. Read in the code on November 28 2026, nothing run:
      - **What exists.** `aggregate/Aggregate` (268 lines, six doors:
@@ -106,8 +125,36 @@
        the fold over a finished solve in Java.
      - **What this reopens.** The deletion of `LList`'s `fold` and
        `zipReduce` was held for this.
+     - **Ruled in the design talk of November 29 2026.** Nothing built,
+       and the note in pldb is not written.
+       - The literal is a relation: one row per group, holding the kept
+         columns and the folded result. It needs no barrier.
+       - An empty group gives no row, for every fold. Zero comes back
+         by joining with the relation that knows the group exists,
+         through `Literal.option` (reasoned, not run). The prior art,
+         looked up that day: the COUNT bug of unnesting a nested
+         `COUNT` into a grouped join, and its fix by an outer join.
+       - The `ground()` column marker leaves pldb in favour of
+         `PatternGuard`: whether a column must be bound depends on the
+         question, not on the relation.
+       - Sending the grouping to the source as one `GROUP BY` statement
+         must come, and not in the first build. It reopens on the first
+         real query that fetches a table to answer about one group.
+       - Measures are for values computed through recursion;
+         aggregation is for folds over a finished set of rows. The two
+         meet at the hand-over of a value to a term.
+     - **Still to rule, from the same talk.**
+       - Which path `min` over a column takes. The human leans to
+         bounded folds read off the table's measures; Claude leans to
+         column folds collected at the seal, because the measure path
+         needs a factor that reads a term and a measure named by every
+         query that touches the literal.
+       - `findall` as a fold: a list without duplicates, its order, and
+         whether it is the general case the other folds specialize.
+       - The face of the fold: `min(result)` naming the result column,
+         or the last column by convention.
 - **links**: one-cell-two-readers.md (the cell this leaves as the only
-  one), reference/star-tabling.md (what is removed, as built),
+  one), shelved/star-tabling.md (what was removed, as built),
   design/semiring-inference.md (the bounded path that stays),
   design/weighted-tclp.md §4 (the fold schedule), call-dependency-graph.md
 

@@ -467,7 +467,7 @@ constraint core survives every semiring conversation unscathed.
 | plug | class | reorder | refute-prune | dedup / tabling | greedy commit | native store discipline | self-cert. fixpoint |
 |---|---|---|---|---|---|---|---|
 | derivation forests | free commutative | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| counting ℕ | no ⊕-idempotence | ✓ | ✓ | ✗ — weighted cells + star on cycles | ✗ | ✗ | ✗ |
+| counting ℕ | no ⊕-idempotence | ✓ | ✓ | ✗ — not a measure: a total over answers at the seal (notes/closed-mode-removal.md) | ✗ | ✗ | ✗ |
 | probability | no ⊕-idempotence | ✓ | ✓ | ✗ (same) | ✗ | ✗ | ✗ |
 | min-plus | selective dioid, superior | ✓ | ✓ | ✓ (min per key) | ✓ — Dijkstra legal | ✗ (+ double-charges → soft-AC) | bounded chains only |
 | max-min / fuzzy | distributive lattice | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ on finite chains |
@@ -485,8 +485,8 @@ semirings ARE lattices.
 Not future work: the witness API already carries the taxonomy — `Semiring<S>`'s
 capability SUBINTERFACES (`IdempotentSemiring`/`BoundedSemiring`/`ClosedSemiring`/
 `SuperiorSemiring`) ARE the declarations, and the law kits VERIFY each
-implementor. Now that `Query.weighted(ring)` has arrived
-(semiring-inference.md), the engine derives its feature gates from the
+implementor. `Query.weighted(measure…)` takes measures over a
+`BoundedSemiring` only (semiring-inference.md), and the engine derives its feature gates from the
 plug's checked capabilities: contains-check vs weighted cell in addAnswer,
 condu legal vs rejected loudly, dedup on or off — every gate justified by
 a law, not a comment. This table is the compatibility matrix
@@ -574,7 +574,9 @@ with ∞, the rehearsal previews are one tiny probe; the triad says where
 each future instrument belongs, not that it is built.
 
 **SHELVED side-note — `tabled` is the goal semiring's star; weighting is
-metaprogramming (July 2026, recorded not developed).** §5a establishes
+metaprogramming (July 2026, recorded not developed; as of November 29
+2026 the CLOSED mode it describes and `StarSolve` are removed, see
+notes/closed-mode-removal.md, and the note stands as the record).** §5a establishes
 goals as free-semiring expressions (⊕ = or, ⊗ = and, 0 = fail,
 1 = success) — an algebra conspicuously missing one operator. `tabled`
 is it. A recursive tabled relation is literally the star equation:

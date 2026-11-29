@@ -134,9 +134,7 @@ check-then-CAS gap justifies this one.)
 **Sealing and hand-off.** CAS EVERY member's flag first, then announce:
 the marking loop completes over the whole group before any member's
 `onSealed` hook fires, so every hook observes the group fully sealed
-(RegionTest pins it — this is what lets the closed mode's first-announced
-hook solve the whole closure, and makes an unsealed closure member sighted
-at a hook an invariant breach, which `Closed` converts to a loud throw).
+(RegionTest pins it).
 A lost CAS means a racing group seal got there first; skip that member's
 drain, no harm. Then drain every sealed member's parked sleepers. The dead sleepers feed
 the ORDINARY cascade: each one's owner is awoken and rechecked, so a group

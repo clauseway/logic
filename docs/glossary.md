@@ -115,12 +115,9 @@ rating pass can stop at any section boundary and still be useful.
 - [~] **keyed widening / Barrier** — the call pattern is the table key, so no optimizer may move binders across it: a binder pushed in narrows what the body derives while the key still claims the wide region — Q8's narrow-serves-wide poison, manufactured by the optimizer. *(optimizer)*
 - [x] **∞→exact transition** — an incomplete entry prices MAX; a completed one prices its exact count. *(Tabling.tabledOrder)*
 - [x] **InBody / inside vs outside reader** — inside a tabled body = fixpoint fuel, streams every ascent; outside = receives only final facts. *(condition.md §6)*
-- [x] **finality** — the delivery theorem: a value at ⊕'s top (1⊕a=1) is final on arrival and streams; anything below waits for the seal. *(condition.md §6)*
+- [x] **finality** — the delivery theorem: a value at ⊕'s top (1⊕a=1) is final on arrival and streams; anything below waits for the seal. Tabling runs this one way, so the modes need no names: retires *streaming* (as a mode), *TablingMode*, *Streaming (plain / weighted)*, *Closed / star tabling* (the closed mode is removed; `shelved/star-tabling.md` is its record) and *fold schedule* (one schedule is left). *(condition.md §6, closed-mode-removal note)*
 - [~] **existential witness** — a body-local variable riding an answer's residues whole; minted fresh per consumption. *(tabled-constraints §6)*
 - [~] **master-from-key** — the body runs from the key's region (caller stores stripped, key residues restated), so the cache holds exactly what the key names. *(tabled-constraints §5.3)*
-- [~] **TablingMode** — the algorithm plugged into the shared skeleton: cellSemiring / bodyState / absorb / capture / caughtUp. *(tabling/)*
-- [x] **Streaming (plain / weighted)** — fold values during explore, hand out by finality; plain's cell is the constraint ring, weighted's the weight ring. *(tabling/)*
-- [~] **Closed / star tabling** — explore for structure under a presence-valued cell, record base/edge into a DependencyGraph, solve x = A\*⊗b at the seal, replay reader chains. *(star-tabling)*
 - [x] **replay = rename ∘ absorb** — a cached answer is ∀-quantified over its holes; every consumption instantiates a fresh copy; alias-replay was the variable-capture bug. *(tabled-constraints §5.1)*
 
 ## 6. The constraint ring (the July–August unification)
@@ -128,7 +125,8 @@ rating pass can stop at any section boundary and still be useful.
 - [~] **Residues** — ONE region of constraint knowledge: per-store THEORIES conjoined; the ⊗-monoid (meet, TRUE); leq = containment (theory covering, pointwise), narrower entails wider. *(condition.md §3)*
 - [x] **about / all / restate** — Residues' three doors, each speaking pairs of (reified image, factors): `about(world, anchor)` extracts the knowledge touching the anchor, `all(world, anchor)` extracts the whole normalized delta (existential witnesses included), `restate(image, factors, anchor)` re-states an extraction into a consumer world under one shared minting Renaming — the existential's scope. *(tabling/Residues)*
 - [x] **conjunct** — one Residues value inside a Condition; one derivation's region. *(condition.md)*
-- [~] **Condition** — a term's proven space: a DNF of Residues kept in absorption normal form; ⊕ = region union, ⊗ = cross-meet, 1 = TRUE (ground), bounded. *(condition.md §4)*
+- [x] **Condition** — a term's proven space: pieces of (region, value) in one normal form — a narrower piece carries its own value ⊕ every wider piece's, and drops when the wider pieces already give it; ⊕ = piece union, ⊗ = cross-meet with the values multiplied, 1 = TRUE at the best value (ground), bounded. Over presence alone the normal form is absorption. Retires *WeightedCondition\<W\>*. *(condition.md §4)*
+- [x] **piece** — one (region, value) pair inside a Condition — one derivation's region with the Measures it holds at. *(condition.md §4)*
 - [~] **absorption normal form** — a ∨ (a∧b) = a: dominated conjuncts drop, dominating newcomers evict; subsumption dedup IS this law. *(condition.md §4)*
 - [~] **the crossings** — project (call side) / normalize (answer side) / restate (imposition under a renaming): how a conjunct enters and leaves packages; owned by Residues. *(condition.md §3)*
 - [?] **the healed seam** — a ground arrival absorbs every conditional version of its term (1 ⊕ C = 1). *(condition.md §7)*
@@ -138,9 +136,8 @@ rating pass can stop at any section boundary and still be useful.
 
 ## 7. Weights
 
-- [x] **factor(ring, w)** — multiply a weight into the derivation's running value. *(Weights)*
-- [x] **SemiringStore** — the product-of-rings value riding the package; the lazy rail's carrier. *(weight/)*
-- [x] **solveBounded / solveClosed** — weighted tabling: stream through the fixpoint (bounded rings) / capture structure and star-solve at the seal (closed rings). *(star-tabling)*
+- [x] **factor(w)** — a measure's goal: multiply a weight into the derivation's running value for that measure; inert when the query computes no value for it. Retires *factor(ring, w)*. *(solving/Measure)*
+- [x] **measure / Measures** — a measure is the named key of one value a query computes, with its bounded ring; Measures is the bundle of one value per measure riding the package, combining itself measure by measure; asked for by `Query.weighted`, read by `Row.value`. Retires *SemiringStore* and *solveBounded / solveClosed*. *(solving/Measure, solving/Measures)*
 - [~] **proofs vs answers fork** — non-idempotent folds (count, sum) mean two different numbers: over derivations (rings) or over the deduped answer set (boundary folds); idempotent folds don't care. *(condition.md §8.7)*
 - [x] **boundary idiom / solve→fold→seed** — aggregate over a FINISHED solve's stream in the host language, seed the next solve with the result as a fact table; strata as explicit solves. *(condition.md §8.7)*
 - [x] **closedness refusal** — today's Aggregate must refuse any sub-goal capturing a pre-existing variable; the correctness fix that survived four deflations. *(condition.md §8.7)*
@@ -205,10 +202,8 @@ rating pass can stop at any section boundary and still be useful.
 ## 10. Weighted TCLP (design)
 
 - [x] **answer-set aggregation / derivation weighting** — the two views, split by payload residence and multiplicity: payload rides the answer term, folded once per distinct solution vs factor rides the package, counted once per derivation. *(weighted-tclp §1)*
-- [~] **WeightedCondition\<W\>** — the carrier: a finite representation of Assignments → W as (region, weight) pieces; value at θ = ⊕ of every covering piece; ⊕ = piece union, ⊗ = cross-meet with weight product. *(weighted-tclp §2)*
 - [x] **uncompression invariant** — the load-bearing theorem: enforcing an answer's complete anonymized delta recovers exactly the ground extension of the original branch — `ground(project(branch)) == enforce(anonymize(project(branch)))`; the WHOLE package is the unit. *(weighted-tclp)*
 - [x] **compressed-fold license** — folding without uncompressing is lawful only per carrier law: merge equal regions by ⊕ always; drop (B, w_B) under (A, w_A) iff B ⊑ A and w_A ⊕ w_B = w_A. Presence: always fires (= today's absorption); counting: never except zero. *(weighted-tclp §3)*
-- [x] **fold schedule** — WHEN the fold may run and which carrier admits it: the two oracles, streaming (bounded rail, folds compressed), sealed (acyclic, new structural mode), closed (cyclic, StarSolve after uncompression); one semantic pipeline under all of them. *(weighted-tclp §4)*
 - [?] **level set** — the coarsest partition of solved cells on which "one region, one weight" is truthful; delivery's grouping unit, born extensional. *(weighted-tclp §5)*
 
 ## 11. The write face (transaction)
@@ -227,7 +222,7 @@ rating pass can stop at any section boundary and still be useful.
 
 ## 12. The solving front door (the September arc)
 
-- [x] **solving** — the package with two strata: the question/answer vocabulary (Call, Answer, Condition, Residues, JoinMap, Subsumption — never imports upward) and the faces (Query, Selection, Row, Selector — above everything); the package-granularity cycle with tabling/weight is accepted, the discipline lives at class level. *(solving.md §7)*
+- [x] **solving** — the package with two strata: the question/answer vocabulary (Call, Answer, Condition, Residues, JoinMap, Subsumption — never imports upward) and the faces (Query, Selection, Row, Selector — above everything); the package-granularity cycle with tabling is accepted, the discipline lives at class level. *(solving.md §7)*
 - [x] **Query** — the front door: a goal plus the slots that seed its root Knowledge; `run()` the Cont primitive every other face consumes, `stream()` the pull harvest, `solve(out)` the classic reading (residues rendered into the term), `select(vars)` / `select(selector)` the selection. *(solving.md §§1–2)*
 - [x] **the slot law** — defaults FILL ABSENT FAMILIES ONLY: a `from` root keeps every store it carries, an explicit value meeting an occupied family refuses loudly at build; forgetting a store and silently doubling one are both unrepresentable. `slot(Packaged)` is the open passenger door — open values, closed slots. *(solving.md §2)*
 - [x] **Selection** — a select with its reading still open, the user's two switches: extraction (enforced default / raw) and multiplicity (distinct default — images fold in a JoinMap, conditions ⊕ — / all); `Selection<D>` is typed by what it streams — the Row itself for `select(vars)`, the selector's value for `select(selector)` — `stream()` delivers it, and `rows()` the rows unmapped, for a reading the selector's is not. *(solving.md §4)*

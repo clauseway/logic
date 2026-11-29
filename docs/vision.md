@@ -6,6 +6,10 @@ design docs serve; it prices nothing and schedules nothing by itself — the
 roadmap at the end orders the work, and every item defers to its own doc for
 the details.**
 
+**As of November 29 2026 the closed mode and the `weight` package are removed: values are `Measure`s over bounded rings, asked with `Query.weighted(measure…)`; see notes/closed-mode-removal.md. Where this document names `Weights`, `SemiringStore` or
+closed/star tabling, read it as the July 2026 record; star-tabling.md is in
+shelved/.**
+
 **Project nature (made explicit July 2026): a research/learning library with
 no client base. Viability is a CONSTRAINT, not a goal — designs must be the
 kind that could be real (honest concurrency, real ledgers, no toy shortcuts

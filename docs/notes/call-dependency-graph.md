@@ -1,7 +1,12 @@
 # The table can record which call read which — one record, kept at the tabled call
 
 - **status**: argued — a design conversation (November 15–17 2026), no
-  code
+  code. As of November 29 2026 the closed mode, `TablingMode`,
+  `Recurrent` and the weight package's `DependencyGraph` are removed
+  (see closed-mode-removal.md): the "finer record for one mode" below
+  does not exist, obligation 2 has nothing to compare against and
+  stands as a test of the edge alone, and the name collision under
+  imports is gone
 - **evidence held**: derivation, plus a reading of `Tabling`, `Table`,
   `TableEntry`, `InBody`, `TablingMode` and the weight package's
   `Closed` on November 17 2026. Nothing was run. The prior art below is
