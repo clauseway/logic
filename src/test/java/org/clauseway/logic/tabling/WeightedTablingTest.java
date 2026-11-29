@@ -79,6 +79,21 @@ public class WeightedTablingTest {
 	}
 
 	@Test
+	public void aPointInTwoPiecesReadsOnceAtTheBetterValue() {
+		// 2 lies in [1,3] at 5 and in [2,3] at 1: two derivations, one row at the ⊕ of both
+		Tabled<Tuple1<Unifiable<Integer>>> constrained =
+				Tabling.define(args -> args.apply(x -> within(x, 5L, 1, 2, 3).or(within(x, 1L, 2, 3))));
+		Unifiable<Integer> out = lvar();
+
+		List<Long> costsAtTwo = Query.of(constrained.apply(Tuple.of(out)).and(unify(out, lval(2))))
+				.weighted(COST).select(out).rows()
+				.map(row -> row.value(COST))
+				.collect(Collectors.toList());
+
+		assertThat(costsAtTwo).containsExactly(1L);
+	}
+
+	@Test
 	public void aNarrowerDearerRegionIsAbsorbed() {
 		Tabled<Tuple1<Unifiable<Integer>>> constrained =
 				Tabling.define(args -> args.apply(x -> within(x, 1L, 1, 2, 3).or(within(x, 5L, 2, 3))));
