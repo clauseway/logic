@@ -416,7 +416,7 @@ public abstract class LatticeFactor<L extends Domain<L>, S extends LatticeFactor
 						.map(grounding -> grounding.match(
 								Revision::fail,
 								Revision::unchanged,
-								grounded -> (Revision) grounded.withSuspend(again))))
+								grounded -> grounded.withSuspend(again))))
 				.orElseGet(() -> Fiber.done(Revision.unchanged()));
 	}
 
