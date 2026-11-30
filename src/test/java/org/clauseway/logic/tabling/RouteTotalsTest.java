@@ -7,12 +7,12 @@ import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.clauseway.logic.constraints.Constraints.unify;
+import static org.clauseway.logic.goals.Logic.distincto;
 import static org.clauseway.logic.goals.Logic.project;
 import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
 
 import java.util.List;
-import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Value;
@@ -20,6 +20,7 @@ import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple4;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.solving.Query;
+import org.clauseway.logic.unification.structures.LList;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.junit.Test;
 
@@ -49,10 +50,6 @@ public class RouteTotalsTest {
 			new Leg("a", "b", 0.5), new Leg("a", "c", 0.5), new Leg("b", "d", 0.4), new Leg("b", "c", 0.6),
 			new Leg("c", "d", 0.5), new Leg("c", "a", 0.5));
 
-	private static final BiPredicate<List<String>, String> ANY_PORT = (passed, port) -> true;
-
-	private static final BiPredicate<List<String>, String> NO_PORT_TWICE = (passed, port) -> !passed.contains(port);
-
 	private static Goal leg(List<Leg> legs, Unifiable<String> from, Unifiable<String> to, Unifiable<Double> chance) {
 		return legs.stream()
 				.<Goal> map(leg -> unify(from, lval(leg.getFrom()))
@@ -63,43 +60,38 @@ public class RouteTotalsTest {
 	}
 
 	/**
-	 * route(from, to, ports, chance): one leg, or a route extended by one leg
-	 * to a port that {@code mayFollow} admits after the ports passed so far.
-	 * Asked with {@code from} bound.
+	 * route(from, to, ports, chance): one leg, or one leg and then a route
+	 * from where it ends. The ports are a list and no route passes a port
+	 * twice, which is what keeps the routes finite when the legs form a
+	 * cycle. Asked with {@code from} bound.
 	 */
-	private static Tabled<Tuple4<Unifiable<String>, Unifiable<String>, Unifiable<List<String>>, Unifiable<Double>>> route(
-			List<Leg> legs, BiPredicate<List<String>, String> mayFollow) {
+	private static Tabled<Tuple4<Unifiable<String>, Unifiable<String>, Unifiable<LList<String>>, Unifiable<Double>>> route(
+			List<Leg> legs) {
 		return Tabling.defineRecursive(self -> args -> args.apply((from, to, ports, chance) ->
 				leg(legs, from, to, chance)
-						.and(project(from, to, (start, end) -> unify(ports, lval(asList(start, end)))))
+						.and(unify(ports, LList.ofAll(from, to)))
 						.or(Goal.defer(() -> {
-							Unifiable<String> via = lvar();
-							Unifiable<List<String>> passed = lvar();
-							Unifiable<Double> before = lvar();
-							Unifiable<Double> last = lvar();
-							return self.apply(Tuple.of(from, via, passed, before))
-									.and(leg(legs, via, to, last))
-									.and(project(passed, to, before, last, (soFar, port, earlier, onLeg) ->
-											mayFollow.test(soFar, port)
-													? unify(ports, lval(extended(soFar, port)))
-															.and(unify(chance, lval(earlier * onLeg)))
-													: Goal.failure()));
+							Unifiable<String> next = lvar();
+							Unifiable<LList<String>> onward = lvar();
+							Unifiable<Double> first = lvar();
+							Unifiable<Double> rest = lvar();
+							return leg(legs, from, next, first)
+									.and(self.apply(Tuple.of(next, to, onward, rest)))
+									.and(unify(ports, LList.of(from, onward)))
+									.and(distincto(ports))
+									.and(project(first, rest, (onLeg, after) -> unify(chance, lval(onLeg * after))));
 						}))));
 	}
 
-	private static List<String> extended(List<String> passed, String port) {
-		return Stream.concat(passed.stream(), Stream.of(port)).collect(Collectors.toList());
-	}
-
 	/** The routes from a to d, each read once from the rule's answers. */
-	private static List<Route> routesFromAToD(List<Leg> legs, BiPredicate<List<String>, String> mayFollow) {
+	private static List<Route> routesFromAToD(List<Leg> legs) {
 		Unifiable<String> to = lvar();
-		Unifiable<List<String>> ports = lvar();
+		Unifiable<LList<String>> ports = lvar();
 		Unifiable<Double> chance = lvar();
-		return Query.of(route(legs, mayFollow).apply(Tuple.of(lval("a"), to, ports, chance)))
+		return Query.of(route(legs).apply(Tuple.of(lval("a"), to, ports, chance)))
 				.select(to, ports, chance).rows()
 				.filter(row -> row.get(to).equals("d"))
-				.map(row -> new Route(row.get(ports), row.get(chance)))
+				.map(row -> new Route(row.get(ports).toValueStream().collect(Collectors.toList()), row.get(chance)))
 				.collect(Collectors.toList());
 	}
 
@@ -109,7 +101,7 @@ public class RouteTotalsTest {
 
 	@Test(timeout = 5000)
 	public void withoutACycleEachRouteIsAnAnswerAndTheTotalsFoldOverThem() {
-		List<Route> routes = routesFromAToD(WITHOUT_A_CYCLE, ANY_PORT);
+		List<Route> routes = routesFromAToD(WITHOUT_A_CYCLE);
 
 		assertThat(routes).extracting(Route::getPorts)
 				.containsExactlyInAnyOrder(asList("a", "b", "d"), asList("a", "c", "d"));
@@ -122,7 +114,7 @@ public class RouteTotalsTest {
 		List<Leg> statedTwice = Stream.concat(WITHOUT_A_CYCLE.stream(), Stream.of(new Leg("a", "b", 0.5)))
 				.collect(Collectors.toList());
 
-		List<Route> routes = routesFromAToD(statedTwice, ANY_PORT);
+		List<Route> routes = routesFromAToD(statedTwice);
 
 		assertThat(routes).hasSize(2);
 		assertThat(totalChance(routes)).isCloseTo(0.7, within(1e-9));
@@ -130,7 +122,7 @@ public class RouteTotalsTest {
 
 	@Test(timeout = 5000)
 	public void withACycleTheTotalsAreFiniteOnceARoutePassesNoPortTwice() {
-		List<Route> routes = routesFromAToD(WITH_A_CYCLE, NO_PORT_TWICE);
+		List<Route> routes = routesFromAToD(WITH_A_CYCLE);
 
 		assertThat(routes).extracting(Route::getPorts)
 				.containsExactlyInAnyOrder(asList("a", "b", "d"), asList("a", "c", "d"), asList("a", "b", "c", "d"));
