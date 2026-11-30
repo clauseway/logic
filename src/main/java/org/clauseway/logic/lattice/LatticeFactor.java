@@ -5,6 +5,7 @@ package org.clauseway.logic.lattice;
 
 import static org.clauseway.logic.unification.terms.LVal.lval;
 
+import java.util.Comparator;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.functional.fibers.Cont;
@@ -34,7 +35,7 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -395,28 +396,28 @@ public abstract class LatticeFactor<L extends Domain<L>, S extends LatticeFactor
 
 	/**
 	 * Fail-first grounding, the enforcement discipline shared by every store
-	 * that must branch: each round prices the live survivors, enumerates the
-	 * NARROWEST, and re-selects against the propagated state. A contradiction
-	 * surfaces at the shallowest branch, and every grounding's cascade
-	 * shrinks the rest before they are picked — often to points that never
-	 * branch at all. Pricing is an order, not a gate: survivors priced at
-	 * the barrier still ground when they are all that is left.
+	 * that must branch: each round prices the live survivors and grounds the
+	 * NARROWEST, and the store is asked again against the propagated state.
+	 * A contradiction surfaces at the shallowest branch, and every
+	 * grounding's cascade shrinks the rest before they are picked — often to
+	 * points that never branch at all. Pricing is an order, not a gate:
+	 * survivors priced at the barrier still ground when they are all that is
+	 * left. Only the narrowest survivor is asked how it grounds; the others
+	 * are priced and nothing more. The rounds end when the store lists no
+	 * survivor: that round answers unchanged.
 	 */
-	public static Goal groundNarrowestFirst(Function<Knowledge, List<Tuple2<Long, Goal>>> survivors) {
-		return s -> {
-			Tuple2<Long, Goal> narrowest = null;
-			for (Tuple2<Long, Goal> candidate : survivors.apply(s)) {
-				if (narrowest == null || candidate._1 < narrowest._1) {
-					narrowest = candidate;
-				}
-			}
-			if (narrowest == null) {
-				return Cont.just(s);
-			}
-			return narrowest._2
-					.and(Goal.defer(() -> groundNarrowestFirst(survivors)))
-					.apply(s);
-		};
+	protected <T> Fiber<Revision> groundNarrowestFirst(Term<T> x,
+			List<Tuple2<Long, Supplier<Fiber<Revision>>>> survivors) {
+		Suspension again = Suspension.of(Collections.emptyList(), ripe -> true,
+				Propagation.enforce(getClass(), x));
+		return survivors.stream()
+				.min(Comparator.comparing(Tuple2::_1))
+				.map(narrowest -> narrowest._2.get()
+						.map(grounding -> grounding.match(
+								Revision::fail,
+								Revision::unchanged,
+								grounded -> grounded.withSuspend(again))))
+				.orElseGet(() -> Fiber.done(Revision.unchanged()));
 	}
 
 	/** The cascade's landing: fail, unchanged, or the revision. */

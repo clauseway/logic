@@ -32,16 +32,27 @@ public class Answer<R> {
 	 * The guard dropped: asserts UNCONDITIONALLY what was derived under a
 	 * condition — a deliberate strengthening of the claim, owned entirely
 	 * by the caller, never performed silently. The explicit bridge from a
-	 * caveated read to a strict write.
+	 * caveated read to a strict write. The value stays: the answer holds
+	 * everywhere at the best value any of its regions held.
 	 */
 	public Answer<R> unconditional() {
-		return new Answer<>(relation, reified, Condition.ONE);
+		return new Answer<>(relation, reified, condition.unconditional());
+	}
+
+	/**
+	 * The values dropped: the answer holds in the same regions and states
+	 * no measure. The explicit bridge from a weighted read to a stored
+	 * fact, which holds no value; never performed silently.
+	 */
+	public Answer<R> unweighted() {
+		return new Answer<>(relation, reified, condition.unweighted());
 	}
 
 	/**
 	 * RAW capture: the anchor's state in one answer {@link Knowledge} — the
 	 * walked image plus the residual knowledge conditioning it
-	 * ({@link Residues#all}), arriving as a one-region condition. No
+	 * ({@link Residues#all}), arriving as a one-region condition at the value
+	 * the derivation carries. No
 	 * enforcement runs: this is the produce seam's operation, where a cache
 	 * or a data plane wants the REGION an answer denotes, labelling
 	 * deferred to consumption. A user-facing ask must commit the stores
@@ -57,6 +68,6 @@ public class Answer<R> {
 							+ "the owed condition cannot ride the answer");
 		}
 		return Residues.all(answer, anchor)
-				.map(pair -> Answer.of(token, pair._1, Condition.of(pair._2)));
+				.map(pair -> Answer.of(token, pair._1, Condition.capture(answer, pair._2)));
 	}
 }

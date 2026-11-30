@@ -145,13 +145,12 @@ counter-drain argument survive non-idempotent plugs unchanged. The flag
 therefore means KEYS-FINAL: no new answer bindings. That is all any current
 customer needs — pricing (a tabled call emits once per key; multiplicity is
 weight, not emission), negation/ifte (no new bindings), reclamation,
-prefetch. VALUES-FINAL is a separate event belonging to the star machinery
-(star-tabling.md, shipped) — but dependency-ordered sealing makes SEALED ⟹
-SOLVABLE: at any entry's seal its dependency closure over the captured edge
-graph has sealed too (group marking completes before any hook fires), so the
-closed mode solves and records values at the closure's FIRST announcement. SOLVED is mode state, not a second Region
-flag. On acyclic SCCs it coincides with keys-final for free. Do not
-conflate the two.
+prefetch. VALUES-FINAL needs no event of its own: a value moves only by an
+arrival in the cell, a sealed entry takes no arrival, and at an entry's seal
+its dependency closure has sealed too (group marking completes before any
+hook fires) — so the values a sealed entry holds are final with its keys.
+Every measure's ring is bounded, which is what lets the arrivals stop
+(`Table`'s javadoc).
 
 ## 5a. Coverage and limits: the two-edge graph
 
@@ -278,8 +277,7 @@ is not finished.
 
 The design is fine-grained monitors plus atomics, not "lock-free" in the
 literature sense: per-entry CELL monitor (Channel), per-entry LEDGER
-monitor (WorkLedger), a per-solve mode monitor (the weight package's
-Closed), and the seal as an AtomicBoolean. What makes it safe is a LOCK
+monitor (WorkLedger), and the seal as an AtomicBoolean. What makes it safe is a LOCK
 GRAPH and three INVARIANTS, each purchased by a parallel race found on a
 depth-8 stress chain (DeepParallelStressTest, `-Dtabling.iters` to crank;
 before the fixes it failed every run, after: 0 in 48k solves).
@@ -289,9 +287,8 @@ are LEAVES: no method of either acquires anything while held (quiescent's
 predicate reads the seal ATOMIC, not a monitor; counted's on-finish
 cascade runs after taskFinished releases; grow/park take pure functions).
 The cascade and the group walk take one monitor AT A TIME — deliberately
-never two ledgers at once. The only nesting anywhere is one-directional:
-the closed mode's caughtUp (mode monitor held) reads cell counts. One
-direction + leaf monitors = no cycle = no deadlock; and no monitor is
+never two ledgers at once. Nothing nests: leaf monitors taken one at a
+time = no cycle = no deadlock; and no monitor is
 ever held across user goal code or a scheduler step (fibers never block a
 thread — parked frames are held, not running), so there is no
 hold-while-blocked hazard either. CAVEAT:

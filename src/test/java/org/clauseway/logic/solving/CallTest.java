@@ -98,7 +98,7 @@ public class CallTest {
 		assertThat(narrow.subsumes(wide)).isFalse();
 
 		Table table = Table.empty();
-		TableEntry<Object> entry = table.getOrCreateEntry(wide);
+		TableEntry entry = table.getOrCreateEntry(wide);
 		assertThat(table.reusableSubsumer(narrow)).isSameAs(entry);
 		assertThat(table.reusableSubsumer(
 				Call.of(new Object(), narrow.getArguments())))

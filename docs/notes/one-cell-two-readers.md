@@ -1,7 +1,10 @@
 # Conditions, bounded weights and aggregates are one cell with two kinds of reader
 
-- **status**: argued — a design conversation (November 17–22 2026), no
-  code
+- **status**: argued — a design conversation (November 17–22 2026).
+  Partly built since, on the branch `remove-closed-mode` (November
+  24–29 2026, not merged): obligation 1 is met, 2 in part, 5 is
+  replaced, and the ruling that the closed mode stays is reversed. The
+  text below the obligations is left as written on November 22 2026
 - **evidence held**: derivation, plus a reading of `solving/`
   (`Condition`, `Residues`, `JoinMap`, `Answer`), `tabling/` (`Tabling`,
   `TablingMode`, `Streaming`, `Table`, `TableEntry`), `weight/`
@@ -20,7 +23,14 @@
   in this design; see "Set aside". No theory is imported; the systems
   under "Prior art" locate the idea and carry no receipt
 - **obligations**:
-  1. **The carrier, bounded.** `WeightedCondition<W>` as a pure value
+  1. **The carrier, bounded.** MET (November 29 2026), under another
+     name: the carrier is `Condition` itself, its pieces holding
+     `Measures`; no `WeightedCondition` type exists. `ConditionLawsTest`
+     is green and has grown (it was not kept unchanged);
+     `ConditionValuesTest` pins the drop rule; `Streaming` and its
+     `plain` flag are gone with the type tests; the scratch timing is
+     within noise of develop. As asked on November 22 2026:
+     `WeightedCondition<W>` as a pure value
      over `Residues`, with `W` a `BoundedSemiring`: pieces, ⊕ with a
      drop rule that compares values as well as regions, ⊗.
      - the "present" instance passes `ConditionLawsTest` unchanged;
@@ -28,7 +38,13 @@
        `plain` flag in `Streaming` and the two `instanceof Condition`
        tests go (`tabling/` is stop-and-ask);
      - a tabling benchmark stays within noise of today.
-  2. **Reading a piece.** The rules under "Reading a piece", each with
+  2. **Reading a piece.** IN PART (November 29 2026): the cell keeps a
+     value per piece and delivers piece by piece
+     (`WeightedTablingTest.aNarrowerCheaperRegionKeepsItsValueOnTheOverlap`,
+     `aNarrowerDearerRegionIsAbsorbed`,
+     `aBodyReadingAConstrainedAnswerMultipliesThatPiecesValue`). The
+     three rules below were not checked one by one against a receipt.
+     As asked: the rules under "Reading a piece", each with
      a receipt: a conditional row reads as the best of every piece that
      covers the point; a piece whose region holds no point contributes
      nothing when a value is read out; a value is handed over only from
@@ -42,12 +58,17 @@
      - a call key drops owed calls, an answer keeps them;
      - decide where an owed call is tested: during the search, or
        where the answer is read, as PR #18 settled for verifiers.
-  4. **A factor from a term.** `factor(ring, x)` where `x` is a
+  4. **A factor from a term.** OPEN. The face has changed since: a
+     measure states its own factor, `Measure.factor(w)`, and it takes a
+     Java value. As asked: `factor(ring, x)` where `x` is a
      variable; the factor is an owed call until `x` is bound, so it
      rests on 3.
      - the receipt is the worked example below, checked against a
        brute-force answer.
-  5. **The aggregate as an outside reader.** The settled value of a
+  5. **The aggregate as an outside reader.** REPLACED by obligation 8
+     of `closed-mode-removal.md` (the human's ruling, November 28
+     2026): `Aggregate` is not rebuilt, it leaves logic, and pldb's
+     aggregating literal takes its place. As asked: the settled value of a
      cell handed to a term at the seal; refused for an inside reader.
      - `Aggregate` rebuilt on it, its existing tests green; `sum` and
        `count` stay over ground, distinct solutions and keep refusing a
@@ -60,13 +81,19 @@
        needs it by key);
      - pldb's `.aggregating` terminal and its pushdown get their own
        note in pldb.
-  6. **Record the gate change.** `weighted-tclp.md` §10 gates its steps
+  6. **Record the gate change.** IN PART: `weighted-tclp.md` records
+     the removal of the closed mode (November 29 2026); whether its §10
+     states the gate change was not checked. As asked:
+     `weighted-tclp.md` §10 gates its steps
      2–6 on a customer. Building these for the sake of one concept is a
      change of that gate, and that document must say so, along with
      the narrowing to bounded values.
   - Not here, by the human's ruling (November 22 2026): the call graph
     is separate work with its own note, and the closed mode stays as it
     is, refusing a conditional answer.
+  - Reversed (November 23 2026, built November 24–29 2026):
+    `closed-mode-removal.md` argues that the closed mode can go, and it
+    is removed. Its obligation 5 asked for this amendment.
 - **links**: `../design/weighted-tclp.md` (the design this revises: its
   carrier and its drop rule stand; its sealed and closed schedules, its
   enumeration and its level-set delivery are set aside here),
@@ -395,6 +422,10 @@ The closed mode: `Closed`, `StarSolve`, `DependencyGraph`, `Recurrent`
 and `Fragment`. It keeps its cell of "present" values and its refusal
 of a conditional answer. The carrier of obligation 1 must leave it
 working, and its tests are part of that obligation's check.
+
+As of November 29 2026 this section no longer holds: the closed mode is
+removed, with the classes named here. `closed-mode-removal.md` has the
+reasons and what is lost.
 
 ## What it does not buy
 

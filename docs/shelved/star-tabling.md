@@ -1,5 +1,10 @@
 # Closed-semiring tabling — computing recursive weighted answers with star
 
+**STATUS: SHELVED RECORD (November 29 2026). The closed mode as built
+and released in v0.3.0; commit `d047417` on `remove-closed-mode` removed
+it, and `notes/closed-mode-removal.md` holds the reasons. Nothing below
+describes code that exists. The status as it stood:**
+
 **STATUS: AS BUILT (July 2026; designed with the human over several long
 conversations, then twice restructured during implementation — record-at-produce
 replaced the seal-time probe, and the ANONYMOUS-MASTER rework replaced

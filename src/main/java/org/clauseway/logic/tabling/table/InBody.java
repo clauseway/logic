@@ -14,7 +14,7 @@ import org.clauseway.logic.goals.Packaged;
  * OUTSIDE, they are withheld until the seal and delivered as the final
  * antichain, so arrival order cannot shape the output (the local-evaluation
  * discipline of the tabling literature, at entry granularity). Stamped once
- * per master spawn ({@link Table#bodyState}); read only on deliveries from
+ * per master spawn ({@link Table#initialize}); read only on deliveries from
  * entries that hold constrained answers.
  */
 final class InBody implements Packaged {

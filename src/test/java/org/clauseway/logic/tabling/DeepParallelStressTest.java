@@ -62,7 +62,7 @@ public class DeepParallelStressTest {
 			if (descendants.size() != DEPTH - 1) {
 				StringBuilder sb = new StringBuilder("iter " + iter + ": got " + descendants
 						+ " (" + descendants.size() + " of " + (DEPTH - 1) + ")\n");
-				for (TableEntry<Object> e : table.entries()) {
+				for (TableEntry e : table.entries()) {
 					sb.append("  ").append(e.getCall())
 							.append(" sealed=").append(e.isComplete())
 							.append(" answers=").append(e.getAnswerCount())

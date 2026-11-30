@@ -100,8 +100,8 @@ public class Constraints {
 	private static <T> Goal enforce(Knowledge p, Term<T> x) {
 		return p.getStores().values().toJavaStream()
 				.filter(Constraint.class::isInstance)
-				.map(entry -> (Factor<?>) ((Constraint<?>) entry).getFactor())
-				.map(cs -> cs.enforce(x))
+				.map(entry -> ((Constraint<?>) entry).getFactor().getClass())
+				.map(family -> Propagation.enforce(family, x))
 				.reduce(Goal::and)
 				.orElseGet(Goal::success);
 	}

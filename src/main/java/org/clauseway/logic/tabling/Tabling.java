@@ -17,9 +17,10 @@ import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.goals.optimizer.Barrier;
-import org.clauseway.logic.solving.Condition;
 import org.clauseway.logic.solving.Residues;
 import org.clauseway.logic.solving.Call;
+import org.clauseway.logic.solving.Condition;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.table.Reader;
 import org.clauseway.logic.tabling.table.Table;
 import org.clauseway.logic.tabling.table.TableEntry;
@@ -28,7 +29,6 @@ import org.clauseway.logic.unification.terms.Reified;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
-import org.clauseway.functional.tuples.Tuple2;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -159,17 +159,14 @@ public class Tabling {
 					Call<Object> key = Call.of(relation, reifiedArgs, keyResidues);
 					Reader reader = Reader.of(k, callerPkg, argsTerm);
 					Table table = reader.getTable();
-					// a weighted solve whose semiring cannot table (non-idempotent,
-					// non-closed) would silently drop weights here — refuse loudly
-					table.assertTablingAllowed();
 					// subsumptive reuse: a sealed general entry is a read-only relation
 					// containing every answer this instance call could produce (subset
 					// property) — read it through consume's unification filter
-					TableEntry<Object> subsumer = table.reusableSubsumer(key);
+					TableEntry subsumer = table.reusableSubsumer(key);
 					if (subsumer != null) {
 						return consume(subsumer, reader, subsumer.answers());
 					}
-					TableEntry<Object> entry = table.getOrCreateEntry(key);
+					TableEntry entry = table.getOrCreateEntry(key);
 					// the ANONYMOUS MASTER, selected by the claim-once CAS
 					// (Fiber.produce): the body runs as this entry's
 					// workforce and belongs to no caller; production is the
@@ -182,7 +179,7 @@ public class Tabling {
 					// and the key's residues restated, so the cache holds
 					// exactly the region the key names — every caller filters
 					// at consumption by its own state
-					return Fiber.produce(entry.channel(), emit -> {
+					return Fiber.produce(entry.channel(), emitter -> {
 								// the key cannot represent a parked suspension and the
 								// caller-agnostic body must not inherit one — refuse loudly;
 								// consuming an existing entry under one stays legal (the
@@ -192,7 +189,7 @@ public class Tabling {
 											"a tabled call cannot become master under parked suspensions: "
 													+ "the call key cannot see them and the body must not inherit them");
 								}
-								Knowledge bodyPkg = stripConstraints(table.bodyState(callerPkg));
+								Knowledge bodyPkg = stripConstraints(table.initialize(callerPkg));
 								// the master's goal: the key re-imposed at the live
 								// anchor, then the body — the same restate delivery
 								// uses; its image half re-unifies already-bound args
@@ -202,7 +199,7 @@ public class Tabling {
 										: Conjunction.of(
 										Residues.restate(reifiedArgs, keyResidues, argsTerm),
 										body.get());
-								return produce(entry, seeded, bodyPkg, argsTerm, table, emit);
+								return produce(entry, seeded, bodyPkg, argsTerm, table, emitter);
 							})
 							// a lost claim is a silent no-op: winner or loser, every
 							// caller falls through to here and reads as a consumer
@@ -223,7 +220,7 @@ public class Tabling {
 				.map(table -> {
 					Call<Object> key = Call.of(relation,
 							MiniKanren.reify(p.substitution(), argsTerm).ground());
-					TableEntry<?> entry = table.getEntry(key);
+					TableEntry entry = table.getEntry(key);
 					// a sealed subsumer's count bounds the instance's emissions
 					// (subset property) — the same lookup reuse consumes through
 					return entry != null ? entry : table.findSealedSubsumer(key);
@@ -249,12 +246,12 @@ public class Tabling {
 	 * event the counters need. Duplicate answers fail their branch.
 	 */
 	private static Fiber<Nothing> produce(
-			TableEntry<Object> entry,
+			TableEntry entry,
 			Goal goal,
 			Knowledge bodyPkg,
 			Unifiable<?> argsTerm,
 			Table table,
-			Emitter<JoinMap<Reified<?>, Object>> emit) {
+			Emitter<JoinMap<Reified<?>, Condition>> emitter) {
 		return Propagation.verifiedEach(Barrier.of(goal).apply(bodyPkg)).apply(answerPkg -> {
 			// the Table transport is the canary: a goal that returned a fresh
 			// package instead of deriving from its input shed every store — the
@@ -280,12 +277,12 @@ public class Tabling {
 			return Residues.all(answerPkg, argsTerm).flatMap(answer -> {
 				// what the cell caches: the term and the value this derivation
 				// carries — caller-agnostic, since the body ran from ONE
-				Tuple2<Reified<?>, Object> cached = table.capture(entry, answerPkg, answer._1, answer._2);
-				// production is the emit: the fold FEEDS the parked
+				Condition cached = Condition.capture(answerPkg, answer._2);
+				// production is the emission: the fold FEEDS the parked
 				// consumers as this producer's tail; a duplicate answer
 				// is an inert fold, an entailed region is absorbed —
 				// no delta, no wake
-				return emit.emit(entry.answerDelta(cached._1, cached._2));
+				return emitter.emit(entry.answerDelta(answer._1, cached));
 			});
 		});
 	}
@@ -301,7 +298,7 @@ public class Tabling {
 	 * 		consumption starts from the answers as of the call; every later
 	 * 		value arrives with the wake, never polled
 	 */
-	static Fiber<Nothing> consume(TableEntry<Object> entry, Reader reader, JoinMap<Reified<?>, Object> answers) {
+	static Fiber<Nothing> consume(TableEntry entry, Reader reader, JoinMap<Reified<?>, Condition> answers) {
 		// the log walk: every ascent is one event - a fresh term, a new
 		// region, an improved fold. Inside readers take them all (the
 		// fixpoint's fuel - distributivity makes delivering each arrival
@@ -312,8 +309,8 @@ public class Tabling {
 		boolean inside = reader.isInside();
 		List<Fiber<Nothing>> deliveries = IntStream.range(reader.getCursor(), answers.logSize())
 				.mapToObj(answers::logAt)
-				.filter(arrival -> inside || answers.isTop(arrival._2))
-				.map(arrival -> deliver(entry, reader, arrival._1, arrival._2))
+				.filter(arrival -> inside || arrival._2.isOne())
+				.map(arrival -> deliver(reader, arrival._1, arrival._2))
 				.collect(Collectors.toList());
 
 		// the cursor moves past every WALKED arrival, delivered or skipped —
@@ -328,18 +325,17 @@ public class Tabling {
 		// object only when knowledge grew, so identity is the predicate -
 		// upward-closed for free. The frame's ambient scope records the
 		// wait - the sleeper edge completion detection reads
-		JoinMap<Reified<?>, Object> snapshot = answers;
+		JoinMap<Reified<?>, Condition> snapshot = answers;
 		return Fiber.await(entry.channel(), v -> v != snapshot)
 				.flatMap(r -> {
-					JoinMap<Reified<?>, Object> current = r.getValue();
+					JoinMap<Reified<?>, Condition> current = r.getValue();
 					if (atEnd.getCursor() < current.logSize() || !r.isSealed()) {
 						return Fiber.defer(() -> consume(entry, atEnd, current));
 					}
 					// the seal: an outside reader now receives each term's
 					// converged fold - folds and maximality are order-
 					// invariant, so the output cannot depend on the schedule
-					return deliverSealed(entry, atEnd, current)
-							.flatMap(__ -> reader.getTable().caughtUp(entry, atEnd));
+					return deliverSealed(atEnd, current);
 				});
 	}
 
@@ -353,27 +349,23 @@ public class Tabling {
 	 * violated residue all silently fail the delivery and consumption moves
 	 * on.
 	 */
-	private static Fiber<Nothing> deliver(TableEntry<Object> entry, Reader reader,
-			Reified<?> term, Object value) {
-		if (value instanceof Condition) {
-			// a condition delivers per region: each conjunct is one branch,
-			// its residues restated onto that delivery's fresh vars; regions
-			// are disjuncts, so they fork like any other alternatives
-			return Fiber.fork(((Condition) value).conjuncts().toJavaStream()
-					.map(conjunct -> deliverAtom(entry, reader, term, conjunct, value))
-					.collect(Collectors.toList()));
-		}
-		return deliverAtom(entry, reader, term, Residues.TRUE, value);
+	private static Fiber<Nothing> deliver(Reader reader, Reified<?> term, Condition value) {
+		// a value delivers per piece: each piece is one branch, its region
+		// restated onto that delivery's fresh vars and its own value
+		// absorbed; regions are disjuncts, so they fork like any other
+		// alternatives
+		return Fiber.fork(value.pieces().toJavaStream()
+				.map(piece -> deliverAtom(reader, term, piece._1, piece._2))
+				.collect(Collectors.toList()));
 	}
 
-	private static Fiber<Nothing> deliverAtom(TableEntry<Object> entry, Reader reader,
-			Reified<?> term, Residues residues, Object cellValue) {
+	private static Fiber<Nothing> deliverAtom(Reader reader, Reified<?> term, Residues residues,
+			Measures pieceValue) {
 		Fiber.Fn<Knowledge, Nothing> k = reader.getContinuation();
 		return Residues.restate(term, residues, reader.getArgsTerm())
 				.apply(reader.getPkg())
-				// streaming ⊗s the cell value in; closed records the loop
-				.apply(constrainedPkg -> k.apply(reader.getTable().absorb(constrainedPkg,
-						entry, term, cellValue)));
+				// the piece's value is multiplied into the reader's running value
+				.apply(constrainedPkg -> k.apply(pieceValue.takenInto(constrainedPkg)));
 	}
 
 	/**
@@ -383,15 +375,15 @@ public class Tabling {
 	 * nothing could have moved them since). Inside-a-body readers already
 	 * streamed every ascent as fuel.
 	 */
-	private static Fiber<Nothing> deliverSealed(TableEntry<Object> entry, Reader reader,
-			JoinMap<Reified<?>, Object> answers) {
+	private static Fiber<Nothing> deliverSealed(Reader reader,
+			JoinMap<Reified<?>, Condition> answers) {
 		if (reader.isInside()) {
 			return Fiber.done(Nothing.nothing());
 		}
 		return Fiber.fork(IntStream.range(0, answers.size())
 				.mapToObj(answers::get)
-				.filter(answer -> !answers.isTop(answer._2))
-				.map(answer -> deliver(entry, reader, answer._1, answer._2))
+				.filter(answer -> !answer._2.isOne())
+				.map(answer -> deliver(reader, answer._1, answer._2))
 				.collect(Collectors.toList()));
 	}
 

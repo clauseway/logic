@@ -8,6 +8,10 @@
   to the chokepoint") makes the shipped DisjunctionConstraints
   unconditionally correct in the current engine, and this whole design
   waits, thinking-debt-free, on its trigger.
+  As of November 29 2026: `SemiringStore` is `Measures` and the weight
+  package is removed (`closed-mode-removal.md`). `Measures` implements
+  only `Packaged` too, so the wall stands as described; read `Measures`
+  where this note says `SemiringStore`. Read in the code, not re-tested.
 - **evidence held**: derivation (the distributivity theorem below); one
   negative witness (the scratch-sum counterexample — the boundary this
   design must not cross); the shipped store as the boolean instance.

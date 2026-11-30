@@ -13,6 +13,7 @@ import org.clauseway.functional.fibers.AwaitResult;
 import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.solving.Condition;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.solving.Call;
 import org.clauseway.logic.tabling.table.TableEntry;
 import org.clauseway.logic.unification.terms.Any;
@@ -25,11 +26,10 @@ import org.junit.Test;
 
 public class TableEntryTest {
 
-	private static TableEntry<Condition> entry() {
+	private static TableEntry entry() {
 		Tabled<Object> relation = Tabling.define(args -> Goal.success());
-		return new TableEntry<>(
-				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))),
-				Condition.RING);
+		return new TableEntry(
+				Call.of(relation, (Reified<?>) lval(Tuple.of("alice", "bob"))));
 	}
 
 	private static Reified<?> answer(Object value) {
@@ -37,7 +37,7 @@ public class TableEntryTest {
 	}
 
 	/** The entry's whole production as one claimed workforce. */
-	private static Fiber<Nothing> production(TableEntry<Condition> entry, Reified<?>... answers) {
+	private static Fiber<Nothing> production(TableEntry entry, Reified<?>... answers) {
 		return Fiber.produce(entry.channel(), emit -> {
 			Fiber<Nothing> tree = Fiber.done(Nothing.nothing());
 			for (Reified<?> term : answers) {
@@ -48,12 +48,12 @@ public class TableEntryTest {
 		});
 	}
 
-	private static void produced(TableEntry<Condition> entry, Reified<?>... answers) {
+	private static void produced(TableEntry entry, Reified<?>... answers) {
 		production(entry, answers).ground();
 	}
 
 	/** A consumer past {@code cursor}, recording the completion it is handed. */
-	private static Fiber<Nothing> consuming(TableEntry<Condition> entry, int cursor,
+	private static Fiber<Nothing> consuming(TableEntry entry, int cursor,
 			List<AwaitResult<JoinMap<Reified<?>, Condition>>> completions) {
 		return Fiber.await(entry.channel(), v -> v.logSize() > cursor)
 				.flatMap(r -> {
@@ -64,7 +64,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testMasterSelectionIsTheClaimCas() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 		List<String> ran = new ArrayList<>();
 
 		// racing claimants are welcome: the CAS runs at the step, the first
@@ -83,7 +83,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testAnswerCache() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 
 		assertThat(entry.getAnswerCount()).isEqualTo(0);
 
@@ -97,7 +97,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testDuplicateAnswerIsAnInertJoin() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 
 		produced(entry,
 				answer(Tuple.of("alice", "bob")),
@@ -108,7 +108,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testAlphaEquivalentAnswerIsAnInertJoin() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 
 		// Reified answers carry canonical any names, so terms that
 		// differ only in token objects are the same answer
@@ -121,7 +121,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testConsumerIsHeldAtCacheEnd() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 		List<AwaitResult<JoinMap<Reified<?>, Condition>>> completions = new ArrayList<>();
 
 		// no answers past the cursor, no master, no seal: the consumer parks,
@@ -136,7 +136,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testACompletedEntryAnswersWithEof() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 
 		produced(entry, answer(Tuple.of("charlie", "dave")));
 
@@ -152,7 +152,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testGrowthWakesEveryHeldConsumer() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 		List<AwaitResult<JoinMap<Reified<?>, Condition>>> completions = new ArrayList<>();
 
 		Fiber.fork(Arrays.asList(
@@ -168,7 +168,7 @@ public class TableEntryTest {
 
 	@Test
 	public void testDuplicateAnswerDoesNotWakeAsGrowth() {
-		TableEntry<Condition> entry = entry();
+		TableEntry entry = entry();
 		List<AwaitResult<JoinMap<Reified<?>, Condition>>> completions = new ArrayList<>();
 
 		// a consumer past the cache end waits for a SECOND ascent; the

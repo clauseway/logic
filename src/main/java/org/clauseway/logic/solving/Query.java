@@ -6,9 +6,6 @@ package org.clauseway.logic.solving;
 
 import java.util.stream.Collectors;
 import org.clauseway.functional.Exceptions;
-import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.algebra.ClosedSemiring;
-import org.clauseway.functional.algebra.Semiring;
 import org.clauseway.functional.Nothing;
 import org.clauseway.functional.fibers.Cont;
 import org.clauseway.functional.fibers.Fiber;
@@ -28,7 +25,6 @@ import org.clauseway.logic.goals.optimizer.Optimizer;
 import org.clauseway.logic.goals.optimizer.OptimizerStore;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.tabling.table.Table;
-import org.clauseway.logic.weight.SemiringStore;
 import org.clauseway.vavr.collection.List;
 import java.util.Arrays;
 import org.clauseway.logic.unification.terms.Reified;
@@ -70,7 +66,6 @@ public final class Query {
 	private final Goal goal;
 	private final Knowledge from;
 	private final Table table;
-	private final Table ringTable;
 	private final Function<Fiber<Nothing>, Scheduler<Nothing>> driver;
 	private final ScopeProfiler profiler;
 	private final Optimizer optimizer;
@@ -84,7 +79,7 @@ public final class Query {
 	}
 
 	public static Query of(Goal goal) {
-		return new Query(goal, null, null, null, null, null, null, List.empty());
+		return new Query(goal, null, null, null, null, null, List.empty());
 	}
 
 	/** Root injection: start from existing knowledge instead of empty. */
@@ -142,28 +137,16 @@ public final class Query {
 	}
 
 	/**
-	 * The ring slot: weighs the solve under {@code ring} — plants the ring's
-	 * {@code one()} as the running {@link SemiringStore} and COMPUTES the
-	 * table slot from the ring. A plain semiring cannot thread weights
-	 * through tabled calls, so its table refuses tabling; see the bounded
-	 * and closed overloads for the tabling-capable rings.
+	 * The values the solve computes: every factor stated for one of these
+	 * measures is multiplied along its derivation, tabled calls included,
+	 * and each row of a {@link #select} states the best value of its
+	 * answer. A factor for a measure not named here is inert. Plants the
+	 * measures, each at its best value, as the running {@link Measures}.
 	 */
-	public Query weighted(Semiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
-	}
-
-	/** {@link #weighted(Semiring)} with streaming tabling: cells fold by the bounded ring. */
-	public Query weighted(BoundedSemiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
-	}
-
-	/** {@link #weighted(Semiring)} with star tabling: values summed per sealed closure. */
-	public Query weighted(ClosedSemiring<SemiringStore> ring) {
-		return weighted(SemiringStore.table(ring), ring.one());
-	}
-
-	private Query weighted(Table ringTable, SemiringStore one) {
-		return withRingTable(ringTable).slotted(one, "weighted()");
+	public Query weighted(Measure<?> measure, Measure<?>... measures) {
+		return slotted(Measures.of(Stream.concat(
+				Stream.of(Measures.PRESENT, measure), Arrays.stream(measures)).toArray(Measure<?>[]::new)),
+				"weighted()");
 	}
 
 	private Query slotted(Packaged store, String owner) {
@@ -172,22 +155,21 @@ public final class Query {
 
 	/** The seeded root, inspectable: slots checked and defaults filled here. */
 	public Knowledge root() {
-		if (table != null && ringTable != null) {
+		if (table != null && slots.exists(slot -> "weighted()".equals(slot.getOwner()))) {
+			// an explicit table may hold answers valued under other measures
 			throw new IllegalStateException(
-					"weighted() computes the table slot from its ring — it cannot"
+					"weighted() tables under its own measures — it cannot"
 							+ " combine with an explicit tabled()");
 		}
 		Knowledge root = from != null ? from : Knowledge.empty();
-		Table wanted = table != null ? table : ringTable;
 		boolean occupied = root.getStores().containsKey(Table.class);
-		if (wanted != null) {
+		if (table != null) {
 			if (occupied) {
 				throw new IllegalStateException(
 						"the root already carries a table — an explicit table slot may only"
-								+ " fill an empty one, never silently replace a residence"
-								+ (ringTable != null ? " (weighted() claims the slot for its ring)" : ""));
+								+ " fill an empty one, never silently replace a residence");
 			}
-			root = root.withStore(wanted);
+			root = root.withStore(table);
 		} else if (!occupied) {
 			root = root.withStore(Table.empty());
 		}

@@ -1,25 +1,16 @@
 package org.clauseway.logic.tabling.table;
 
 // ABOUTME: Maps tabled goal calls to their table entries for the duration of one solve.
-// ABOUTME: Rides the package's store map and delegates per-step decisions to its mode.
+// ABOUTME: Rides the package's store map; a solve reads and grows it through Tabling.
 
 import org.clauseway.logic.solving.Call;
-import org.clauseway.functional.algebra.BoundedSemiring;
-import org.clauseway.functional.Nothing;
-import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
 import org.clauseway.logic.tabling.Tabling;
-import org.clauseway.logic.tabling.TablingMode;
-import org.clauseway.logic.solving.Condition;
-import org.clauseway.logic.solving.Residues;
+import org.clauseway.logic.solving.Measures;
 import org.clauseway.logic.tabling.subsumption.SubsumptionMap;
-import org.clauseway.logic.unification.terms.Reified;
-import org.clauseway.functional.tuples.Tuple2;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 
 /**
  * The table that maps tabled goal calls to their table entries.
@@ -29,25 +20,25 @@ import java.util.function.Function;
  * single solve: {@link org.clauseway.logic.solving.Query#root() Query.root()} seeds a fresh one into the root package's
  * store map, and all packages derived during the search share it.
  *
- * <p>The table carries the solve's {@link TablingMode}: {@code Streaming} for
- * plain and bounded-weighted tabling (fold each answer's value and hand it out
- * now), the weight package's closed mode for star tabling (explore for
- * structure, solve at seal). The shared master / consumer / park / completion
- * skeleton in {@link Tabling} calls the mode's hooks and never branches on
- * which one it is.
+ * <p>Tabling is STREAMING: each answer's value is folded into its cell and
+ * handed out by FINALITY — a value at ⊕'s top streams on arrival, anything
+ * below waits for the seal. The value is the package's running
+ * {@link Measures}, which combine themselves measure by measure. Every
+ * measure's ring being bounded is the termination guarantee, not a
+ * convenience: {@code a* = 1} makes cyclic re-derivation stationary, so
+ * streaming through a loop converges. A merely idempotent semiring
+ * (provenance) would amplify around the loop forever, so a measure does
+ * not carry one. PLAIN tabling is presence alone: the package threads no
+ * running value.
+ * {@link Tabling} asks the table at each step.
  *
  * <p>It is a {@link Packaged} payload — not a constraint store — so constraint
  * processing ignores it; the store map is only its transport.
  */
 public class Table implements Packaged {
 
-	/** The plain cell's ring: ground answers are 1, conditional answers sum regions. */
-	@SuppressWarnings("unchecked")
-	private static final BoundedSemiring<Object> CONDITIONS =
-			(BoundedSemiring<Object>) (BoundedSemiring<?>) Condition.RING;
-
 	/** Map from calls to their table entries */
-	private final ConcurrentHashMap<Call<?>, TableEntry<Object>> entries = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<Call<?>, TableEntry> entries = new ConcurrentHashMap<>();
 
 	/**
 	 * Per relation, every entry's argument pattern retrievable by subsumption
@@ -55,78 +46,25 @@ public class Table implements Packaged {
 	 * itself is one relation-agnostic key space, keyed by the call's identity
 	 * token whatever its type.
 	 */
-	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry<Object>>> subsumption =
+	private final ConcurrentHashMap<Object, SubsumptionMap<TableEntry>> subsumption =
 			new ConcurrentHashMap<>();
 
-	/** The algorithm: streaming vs closed/star. */
-	private final TablingMode mode;
-
-	/** Why tabling is refused under this table, or null when it is allowed. */
-	private final String tablingForbidden;
-
-	private Table(TablingMode mode, String tablingForbidden) {
-		this.mode = mode;
-		this.tablingForbidden = tablingForbidden;
-	}
-
-	/** Plain tabling: a conditions cell and no running value to thread. */
+	/** A table with no entry yet. */
 	public static Table empty() {
-		return new Table(new Streaming(CONDITIONS, p -> Condition.ONE, (p, v) -> p, true), null);
+		return new Table();
 	}
+
+	// ---- the per-step decisions ----
 
 	/**
-	 * Weighted tabling: the answer cell folds by {@code semiring}, and the
-	 * accessors read and set the derivation's running value on the package.
-	 * Bounded is streaming's termination guarantee ({@code a* = 1}); an
-	 * unbounded ring belongs to the closed mode.
+	 * The anonymous master's starting package: fresh, caller-agnostic body
+	 * state (running value reset to 1), derived from the first caller's
+	 * package, whose substitutions carry the call pattern, and stamped as a
+	 * body.
 	 */
-	public static Table weighted(BoundedSemiring<Object> semiring,
-			Function<Knowledge, Object> weightReader,
-			BiFunction<Knowledge, Object, Knowledge> weightWriter) {
-		return new Table(new Streaming(semiring, weightReader, weightWriter, false), null);
-	}
-
-	/** A table running the given mode — the door for modes defined outside this package. */
-	public static Table of(TablingMode mode) {
-		return new Table(mode, null);
-	}
-
-	/**
-	 * A weighted solve that CANNOT thread weights through tabling — the plain
-	 * {@code solve}/{@code solveEach}, whose semiring may be non-idempotent and
-	 * non-closed. It presents as a plain table but refuses an actual tabled
-	 * call, so dropped weights fail loudly instead of silently miscomputing.
-	 */
-	public static Table refusingTabling(String reason) {
-		return new Table(new Streaming(CONDITIONS, p -> Condition.ONE, (p, v) -> p, true), reason);
-	}
-
-	/** Loud failure when a tabled call runs under a table that cannot support it. */
-	public void assertTablingAllowed() {
-		if (tablingForbidden != null) {
-			throw new IllegalStateException(tablingForbidden);
-		}
-	}
-
-	// ---- the mode's per-step hooks (see TablingMode) ----
-
-	public Knowledge bodyState(Knowledge callerPkg) {
+	public Knowledge initialize(Knowledge callerPkg) {
 		// the delivery-boundary bit: every body package says so (InBody)
-		return mode.bodyState(callerPkg).putStore(InBody.MARKER);
-	}
-
-	public Knowledge absorb(Knowledge unifiedPkg, TableEntry<Object> entry, Reified<?> consumedAnswer,
-			Object cellValue) {
-		return mode.absorb(unifiedPkg, entry, consumedAnswer, cellValue);
-	}
-
-	public Tuple2<Reified<?>, Object> capture(TableEntry<Object> entry, Knowledge answerPkg, Reified<?> answerTerm,
-			Residues residues) {
-		return mode.capture(entry, answerPkg, answerTerm, residues);
-	}
-
-	public Fiber<Nothing> caughtUp(TableEntry<Object> entry, Reader reader) {
-		return mode.caughtUp(entry, reader);
+		return callerPkg.updateStore(Measures.class, Measures::one).putStore(InBody.MARKER);
 	}
 
 	// ---- entries ----
@@ -135,9 +73,9 @@ public class Table implements Packaged {
 	 * Get or create a table entry for the given call.
 	 * If this is the first time we've seen this call, a new TableEntry is created.
 	 */
-	public TableEntry<Object> getOrCreateEntry(Call<?> call) {
+	public TableEntry getOrCreateEntry(Call<?> call) {
 		return entries.computeIfAbsent(call, c -> {
-			TableEntry<Object> entry = new TableEntry<>(c, mode.cellSemiring());
+			TableEntry entry = new TableEntry(c);
 			subsumption.computeIfAbsent(c.getRelation(), relation -> new SubsumptionMap<>())
 					.put(c.getArguments(), entry);
 			return entry;
@@ -151,16 +89,16 @@ public class Table implements Packaged {
 	 * entry is sound mid-stream by the subset property. The entry's answers
 	 * are a superset filtered by consumption (unify + the caller's own state).
 	 */
-	public TableEntry<Object> reusableSubsumer(Call<?> key) {
-		TableEntry<Object> exact = getEntry(key);
+	public TableEntry reusableSubsumer(Call<?> key) {
+		TableEntry exact = getEntry(key);
 		if (exact != null) {
 			return exact;
 		}
-		SubsumptionMap<TableEntry<Object>> patterns = subsumption.get(key.getRelation());
+		SubsumptionMap<TableEntry> patterns = subsumption.get(key.getRelation());
 		if (patterns == null) {
 			return null;
 		}
-		for (TableEntry<Object> e : patterns.subsumers(key.getArguments())) {
+		for (TableEntry e : patterns.subsumers(key.getArguments())) {
 			if (e.getCall().subsumes(key)) {
 				return e;
 			}
@@ -171,7 +109,7 @@ public class Table implements Packaged {
 	/**
 	 * Get an existing table entry, or null if the call hasn't been tabled yet.
 	 */
-	public Collection<TableEntry<Object>> entries() {
+	public Collection<TableEntry> entries() {
 		return entries.values();
 	}
 
@@ -179,12 +117,12 @@ public class Table implements Packaged {
 	 * A SEALED entry whose call subsumes {@code key}, or null. Retrieval by the
 	 * subsumption trie ({@link SubsumptionMap}); runs only on exact misses.
 	 */
-	public TableEntry<Object> findSealedSubsumer(Call<?> key) {
-		SubsumptionMap<TableEntry<Object>> patterns = subsumption.get(key.getRelation());
+	public TableEntry findSealedSubsumer(Call<?> key) {
+		SubsumptionMap<TableEntry> patterns = subsumption.get(key.getRelation());
 		if (patterns == null) {
 			return null;
 		}
-		for (TableEntry<Object> e : patterns.subsumers(key.getArguments())) {
+		for (TableEntry e : patterns.subsumers(key.getArguments())) {
 			// the trie prunes by TERM pattern only — the full gate (relation
 			// identity, constraint-free-only residues) is Call.subsumes: a
 			// constrained entry is NARROWER than its term pattern claims and
@@ -196,7 +134,7 @@ public class Table implements Packaged {
 		return null;
 	}
 
-	public TableEntry<Object> getEntry(Call<?> call) {
+	public TableEntry getEntry(Call<?> call) {
 		return entries.get(call);
 	}
 

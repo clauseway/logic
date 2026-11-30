@@ -13,7 +13,6 @@ import org.clauseway.logic.constraints.store.Renaming;
 import org.clauseway.logic.constraints.store.Revision;
 import org.clauseway.logic.constraints.store.Theory;
 import org.clauseway.logic.constraints.store.Verifier;
-import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.unification.terms.Name;
 import org.clauseway.logic.unification.Prefix;
@@ -69,8 +68,8 @@ public final class NogoodConstraints implements Factor<NogoodConstraints>, Verif
 	}
 
 	@Override
-	public <T> Goal enforce(Term<T> x) {
-		return Goal.success();
+	public <T> Fiber<Revision> enforce(Theory<NogoodConstraints> theory, Term<T> x, Knowledge state) {
+		return Fiber.done(Revision.unchanged());
 	}
 
 	/**

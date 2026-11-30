@@ -2,8 +2,9 @@
 
 **STATUS: AS BUILT (August 2026, branch `tabling-residues-fix`; designed with
 the human in one arc from a delivery bug to the algebra). The code:
-`tabling/Residues.java`, `tabling/Condition.java`, `tabling/JoinMap.java`,
-and `Tabling.consume`/`deliver`/`deliverSealed`. Prerequisites: `lattice.md`
+`solving/Residues.java`, `solving/Condition.java`, `solving/Measures.java`,
+`solving/JoinMap.java`, and `Tabling.consume`/`deliver`/`deliverSealed`.
+Prerequisites: `lattice.md`
 (the engine's one algebra — this doc adds three instances to its inventory),
 `constraint-kernel.md` (the store boundary the factors come from).
 `tabled-constraints.md` remains the TCLP design history and pricing; its
@@ -33,7 +34,7 @@ Homes for ∨ (alternatives):
 |---|---|---|
 | the search (fork) | the scheduler — a branch per disjunct | eager-est; pays a subtree per disjunct |
 | the disjunctive store (§8.3, designed) | the kernel — prune/unit/lift | ∨ RESIDENT in the ∧-world, propagating without forking |
-| `Condition` (⊕ of conjuncts) | nobody — inert | ∨ carried as a value; where the CELL keeps it |
+| `Condition` (⊕ of pieces) | nobody — inert | ∨ carried as a value; where the CELL keeps it |
 
 Why `Condition` is not redundant with the stores: the stores were never
 the whole algebra — they are the ∧-HALF (within one branch, knowledge
@@ -104,9 +105,10 @@ fixed term, its value is the region it is proven on:
 
 This is a known algebra: conditional tables (Imieliński–Lipski) and the
 PosBool provenance semiring (Green–Karvounarakis–Tannen). What the engine
-adds is the observation that ONE carrier then serves every tabling mode,
-because a weight ring (min-plus) has exactly the same shape: a per-term value
-folded by ⊕, with `1 ⊕ a = 1` deciding what may stream.
+adds is the observation that ONE carrier serves plain and weighted tabling
+alike, because a bounded weight ring (min-plus) has exactly the same shape: a
+per-term value folded by ⊕, with `1 ⊕ a = 1` deciding what may stream. The
+carrier holds both at once: each region with the value it is proven at (§4).
 
 The three regimes collapse into one rule (§6), and the special cases become
 instances.
@@ -118,10 +120,10 @@ conjoined. `(Residues, meet, TRUE)` is a meet-semilattice with top — the
 pointwise product of the store lattices, an absent factor being that store's
 ⊤.
 
-- `meet` — pointwise factor meet (`Absorbable.meet`, each store's own
-  law-tested lattice); a class only one side knows joins whole.
+- `meet` — pointwise theory meet (each store's own law-tested lattice); a
+  class only one side knows joins whole.
 - `leq` — containment: narrower entails wider, pointwise, absent = ⊤. This
-  is the store-level `Absorbable` convention lifted one level: `leq`
+  is the store-level convention lifted one level: `leq`
   REVERSES the accumulation order of `combine = meet`, exactly like the
   stores it aggregates (`ResiduesLawsTest` pins it with
   `checkLeqReversesAccumulation`).
@@ -132,50 +134,71 @@ pointwise product of the store lattices, an absent factor being that store's
 `Residues` also owns the NAMESPACE CROSSINGS — the boundary compositions the
 `Projectable` javadoc lists, finally with one owner:
 
-- `project(pkg, callVars)` — call side: each store's knowledge about the
-  call vars, split and canonically renamed; the key citizen that joins the
-  `Call`. Non-projectable non-empty knowledge refuses loudly (unkeyed
-  knowledge means silently wrong reuse).
-- `normalize(pkg, holeVars)` — answer side: each factor renamed against the
-  answer's substitutions (spent entries drop — the ground-answer fast path
-  is a factor that normalizes to empty), then slot-canonicalized so residues
-  from separate derivations compare in one basis.
-- `restate(renaming)` — the ONE replay primitive, both spellings of which
-  used to live apart: master seeding renames the key's conjunct onto the
-  live call vars (`Renaming.ofSlots`); answer delivery renames an answer's
-  conjunct onto the instantiation's fresh holes (`Renaming.into`, unseeded
-  locals minting — the existential). Statement stays the driver's: each
-  factor rides `Propagation.absorb`.
+- `about(world, anchor)` — call side: what the world knows just about the
+  anchor. The anchor's free vars become slots, bound names resolve to their
+  values first, and knowledge not expressible over the slots is split away;
+  the key citizen that joins the `Call`. A store that cannot project refuses
+  loudly (unkeyed knowledge means silently wrong reuse).
+- `all(world, anchor)` — answer side: everything the world knows, anchored
+  at the anchor. Anchored names become slots and every other name is carried
+  whole as an existential witness, so residues from separate derivations
+  compare in one basis.
+- `restate(image, factors, anchor)` — the ONE leaving crossing: the image's
+  slots mint fresh vars and meet the anchor by unification, and the factors
+  restate onto the same slots. Master seeding renames the key's conjunct
+  onto the live call vars (`Renaming.restating`); answer delivery renames an
+  answer's conjunct onto the instantiation's fresh vars (`Renaming.minting`,
+  unseeded locals minting — the existential). Posting stays the driver's:
+  each factor is posted through `Propagation.absorb`.
 
 ## 4. `Condition` — the ring
 
-A term's value under plain tabling: a DISJUNCTION of `Residues` conjuncts —
-how much of the term's space the entry has proven.
+A term's value in the cell: a set of PIECES, each a `Residues` region — one
+derivation's conjunct — with the `Measures` it holds at. The pieces say how
+much of the term's space the entry has proven and how good each proof is: a
+point of that space is worth the ⊕ of the values of every piece whose region
+holds it.
 
-- `⊕ = or` — region union kept in ABSORPTION NORMAL FORM
+- `⊕ = or` — the union of pieces kept in ONE NORMAL FORM: a narrower piece
+  carries the ⊕ of its own value and the value of every wider piece, because
+  its points lie in those too; a piece is dropped when the wider pieces
+  together already give its value, and when its value is 0. Over presence
+  alone every piece holds the same value and the normal form is ABSORPTION
   (`a ∨ (a ∧ b) = a`): a dominated conjunct contributes nothing and drops; a
   dominating newcomer evicts what it covers. **Subsumption dedup is this
   ⊕'s absorption law, not a separate mechanism** — the old answer Antichain
   was ⊕'s normal form maintained by hand, one level too high.
-- `⊗ = and` — the cross product of pairwise conjunct meets; the value-level
-  mirror of what restate + propagation do operationally through the package.
-- `1 = ONE` — the single TRUE conjunct: a ground answer. `1 ⊕ a = 1` IS
-  absorption, so the ring is `BoundedSemiring` — the same rung as min-plus,
-  with the same consequence (§6).
-- `0 = ZERO` — no conjuncts; annihilates under ⊗.
-- Equality is the SET of conjuncts: a DNF is knowledge, not arrival order.
+- `⊗ = and` — the cross product of pairwise region meets, the values
+  multiplied; the value-level mirror of what restate + propagation do
+  operationally through the package.
+- `1` — the TRUE region with every measure at its best: a ground answer
+  nothing can improve. `ONE` is that value over presence. `1 ⊕ a = 1`
+  holds because every measure's ring is bounded, so the ring is
+  `BoundedSemiring`, with the consequence of §6.
+- `0 = ZERO` — no piece; annihilates under ⊗.
+- Equality is the pieces as a map from region to value: knowledge, not
+  arrival order.
 
-The full ladder is claimed and green (`ConditionLawsTest`: semilattice,
-semiring, idempotent, star, bounded — over `Span`, a value-only test store
-whose solver triggers refuse, because a conjunct inside a value is data,
-never driven).
+The values are `Measures`: one value per named `Measure`, each under its own
+bounded ring. A bundle combines itself measure by measure (`plus`, `times`),
+so a `Condition` needs no ring handed to it and knows its measures from its
+pieces. `Measures.PRESENCE` says only that a region is proven; plain tabling
+is that case, and `ONE`, `RING` and `Condition.of(Residues)` are its
+constants. `Condition.ring(measures)` is the ring whose 1 holds each of the
+given measures at its best.
+
+The laws are claimed and green: `ConditionLawsTest` (semilattice; bounded
+semiring over presence, over a total order of values and over a partial
+one — over `Span`, a value-only test store whose solver triggers refuse,
+because a conjunct inside a value is data, never driven) and
+`ConditionValuesTest` (the normal form, case by case).
 
 The two-level structure is deliberate: monoid laws on `Residues`, ring laws
 on `Condition` sitting on top of them. A raw residue map could not be the
 ring carrier — the union of two incomparable regions is not one conjunct
 (pointwise join over-approximates: `{x∈{1},y∈{1}} ∨ {x∈{2},y∈{2}}` is not
 `{x∈{1,2},y∈{1,2}}`, which admits `(1,2)`), so ⊕ forces the free join: a set
-of conjuncts, normalized by absorption.
+of pieces, kept in the normal form.
 
 **The fuller structure** (the human's question, August 2026: what is the
 relationship between a lattice and a semiring?). Reintroducing ⊗ into a
@@ -188,11 +211,13 @@ LATTICE — 0 = ⊕-identity = bottom (annihilation is bottom absorbing),
 1 = ⊗-identity = top (`1 ⊕ a = 1` is top absorbing). Absorption is the
 hinge and is not free (⊕ = ⊗ = max: both idempotent, distributive, no
 absorption, no lattice). One line: a bounded distributive lattice is a
-semiring about WHETHER; a general semiring is about HOW MUCH. `Condition`
-is the lattice case caught in the act — `C and C = C`, and
-`a ⊕ (a ⊗ b) = a` is literally `orConjunct`'s drop rule — the code
-declares `BoundedSemiring` because that is the rung call sites demand;
-the full structure is PosBool, the free bounded distributive lattice.
+semiring about WHETHER; a general semiring is about HOW MUCH. Over
+presence `Condition` is the lattice case caught in the act — `C and C = C`,
+and `a ⊕ (a ⊗ b) = a` is literally `orPiece`'s drop rule — and its full
+structure there is PosBool, the free bounded distributive lattice. With a
+measure such as min-plus on the pieces the same carrier is the HOW MUCH
+case. The code declares `BoundedSemiring` because that is the rung call
+sites demand.
 
 **The engine forgot different halves.** The STORE side kept ⊗ and forgot
 ⊕: `Domain.combine = meet` — the kernel is the conjunctive fragment,
@@ -208,8 +233,8 @@ exposed the gap.
 
 ## 5. `JoinMap` — the one cell
 
-The answer cell for EVERY mode: term → value in the mode's ring, with three
-views.
+The answer cell: term → value, with three views. A value folds by its own ⊕
+(`Semilattice.combine`), so the cell holds no ring object.
 
 - `order` — terms in arrival order, append-only. A value ascent never moves
   a term's index; eviction is a value change, not a membership change, so
@@ -226,10 +251,9 @@ The cell rides a `Channel` (its `Semilattice` join replays the delta's log;
 an inert join keeps object identity, so `v != snapshot` is the wake
 predicate). Equality is `members`: knowledge, not order.
 
-Instances by mode: plain tabling — `Condition.RING` (ground answers arrive
-at 1); bounded-weighted — the weight ring (`SemiringStore` product); closed
-(star) — `Condition.RING` with every capture 1 (explore is for structure;
-the value rides the `DependencyGraph`, `star-tabling.md`).
+The tabling cell is `JoinMap<Reified<?>, Condition>`, the one instance.
+Under plain tabling the pieces hold presence and a ground answer arrives at
+1; under a weighted query each piece holds the query's measures.
 
 ## 6. Finality: delivery timing is the value's own property
 
@@ -242,8 +266,17 @@ The one rule that replaced the three regimes:
 - Plain ground answers arrive at `1` → stream (the old presence behavior,
   now DERIVED, not declared by a flag).
 - Conditional answers are below `1` → their regions sum toward the seal;
-  the outside reader receives the converged DNF, one delivery per conjunct
-  (each conjunct restated onto that delivery's fresh holes).
+  the outside reader receives the converged value, one delivery per piece
+  (the piece's region restated onto that delivery's fresh vars, its value
+  multiplied into the reader's running value). A point that lies in two
+  pieces therefore reaches the reader twice, and the reading folds the two.
+  Example under min-plus: the cell holds `x∈{1..3}` at cost 5 and `x∈{2..3}`
+  at cost 1. At `x = 1` only the wide piece holds the point: one row at 5.
+  At `x = 2` both hold it: two derivations, at 5 and at 1. The default
+  `distinct` reading joins them by ⊕ into one row at 1, the point's worth
+  of §4; the `all()` reading shows both. Pinned by
+  `WeightedTablingTest.aPointInTwoPiecesReadsOnceAtTheBetterValue` and
+  `aNarrowerCheaperRegionKeepsItsValueOnTheOverlap`.
 - Weighted folds are essentially never `1` → the outside reader receives
   the final cost at the seal, exactly once. A genuine 0-cost min-plus
   answer IS final on arrival and streams — the rule needs no exception.
@@ -261,8 +294,7 @@ instead of per-reader memory.
 `consume` is therefore one loop: a single int cursor over the log
 (inside: deliver every event; outside: deliver tops, skip the rest), and a
 wake predicate of `cursor < log.size || !sealed`. The seal's arm delivers
-each non-top member fold to outside readers (`deliverSealed`), then the
-mode's `caughtUp` runs.
+each non-top member fold to outside readers (`deliverSealed`).
 
 ## 7. What dissolved, and the healed seam
 
@@ -270,9 +302,9 @@ mode's `caughtUp` runs.
 carriers, the reader's delivered-set and value-map, the improvement
 re-delivery scan, `groundValuesFinal`, `supportsConstrainedAnswers`, and the
 `PRESENCE` boolean-cast — all were shards of one fact the value now carries
-itself. The modes shrank to five hooks (`cellSemiring`, `bodyState`,
-`absorb`, `capture`, `caughtUp`), with `capture` owning the residues call:
-plain folds them into a `Condition`; weighted and closed refuse them.
+itself. Capture is one call for every answer (`Condition.capture`): the
+region the derivation holds in, at the running value its package carries —
+presence alone when the package threads none.
 
 One seam HEALED for free: a ground `t` and a conditional `t GIVEN R` used to
 live in different carriers and never see each other. In the ring they are
@@ -358,8 +390,7 @@ datum `(term, pending calls, factors)` serves two jobs with two algebras:
 The two jobs connect through `solve`: run the minted star to its seal
 and read the cell — `TRUE` per reachable term. The answer ring's
 "degenerate" star is just THE SEAL OF THE LOOP: the program-side
-recursion, completed, reads back as plain membership. Star-tabling's
-explore-under-presence has been computing exactly this all along. The
+recursion, completed, reads back as plain membership. The
 two types stay SEPARATE AND NAMED even though structurally twins
 (the Semilattice doctrine: one carrier, two structures — never one type
 wearing both); "run" means restate-and-park for the answer ring,
@@ -414,32 +445,30 @@ run-nested-vs-defer decision sits exactly there.
 
 ### 8.2 What is weight ⊗ Condition?
 
-The refused combination (weighted answers with residues) is now a MISSING
-PRODUCT INSTANCE rather than a flag: a value that is a piecewise weight —
-"cost w on region R" — i.e. an antichain of `(Residues, weight)` pairs.
-The shape of the ring is clear:
+ANSWERED by the piece of §4: the value is a piecewise weight — "cost w on
+region R" — a set of `(Residues, Measures)` pieces.
 
 - `⊗`: `(R, w) ⊗ (R', w') = (R ∧ R', w ⊗ w')` — conjoin regions, compose
   costs;
 - `⊕`: fold weights on EQUAL regions (`(R, w) ⊕ (R, w') = (R, w ⊕ w')`),
   keep incomparable regions as separate pieces.
 
-The open decision — the reason this is research, not a patch — is the mixed
-case: a DOMINATED region with a BETTER weight (`(x∈{1..5}, cost 7)` vs
-`(x∈{1..3}, cost 2)`). Piecewise semantics says keep both (the cheap piece
-is real on its sub-region); plain region-absorption would lose the cheaper
-cost — which is exactly the bug the old flag guarded against, now visible
-as a definable choice instead of a silent overlap. Whether the right
-normal form is "maximal regions with best-cost refinements" or a full
-weight-function representation is the design question. This is
-provenance-with-conditions; `Semirings.Provenance` and the c-table
-literature are the references.
+The mixed case is a NARROWER region with a BETTER weight
+(`(x∈{1..5}, cost 7)` vs `(x∈{1..3}, cost 2)`). Both pieces stay: the cheap
+piece is real on its sub-region, and plain region-absorption would lose
+the cheaper cost. A narrower region with a weight that is no better drops,
+because the wider piece already gives its value. That is the normal form
+of §4 — maximal regions with best-cost refinements — pinned by
+`ConditionValuesTest`, and end to end by
+`WeightedTablingTest.aNarrowerCheaperRegionKeepsItsValueOnTheOverlap` and
+`aNarrowerDearerRegionIsAbsorbed`. This is provenance-with-conditions;
+`Semirings.Provenance` and the c-table literature are the references.
 
 ### 8.3 Constraints as weights — the two evaluators
 
 The human's observation, once the ring existed: **weighted inference can
 IMPOSE constraints.** `Condition.RING` is a `BoundedSemiring` — exactly the
-type `Weights.solveBounded` demands — so the constraint ring plugs into the
+type a `Measure` demands — so the constraint ring plugs into the
 weighted machinery AS a weight ring: imposing a constraint is multiplying
 by it (`factor` with a condition ⊗s a region into the running value the
 same way it ⊗s a cost).
@@ -594,16 +623,17 @@ Three honest caveats:
    whole game — this is a choice per constraint, not a replacement.
 2. **The live-name gap.** A weight is scopeless; a condition stated
    mid-derivation holds LIVE vars. For `(t, C)` to mean anything at
-   reification, weight capture needs the `normalize` crossing (walking +
-   slot canonicalization) — built on `Residues`, not yet wired into
-   `SemiringStore` capture.
-3. **Componentwise ≠ piecewise.** `boundedProduct(MIN_PLUS, CONDITION)`
-   type-checks today but computes `(C ∨ C', min(w, w'))` — "some region
-   where it holds; the best cost over any of them" — losing the
-   region↔cost correlation. Sound for some queries; the correlated
-   piecewise weight is §8.2's tensor, still research. The observation
-   makes the uncorrelated half free and gives the correlated half its
-   on-ramp.
+   reification, weight capture needs the `all` crossing (walking + slot
+   canonicalization) — built on `Residues`. A tabled answer's capture
+   makes it for the answer's region (`Condition.capture`); a condition
+   held as a measure's VALUE is multiplied as it stands and makes no
+   crossing.
+3. **Componentwise ≠ piecewise.** A bundle holding a cost measure beside
+   a condition-valued measure combines measure by measure and computes
+   `(C ∨ C', min(w, w'))` — "some region where it holds; the best cost
+   over any of them" — losing the region↔cost correlation. Sound for
+   some queries; the correlated piecewise weight is the piece of §4
+   (§8.2), which a tabled answer carries.
 
 ### 8.4 Which stores ride, and how well?
 
@@ -828,9 +858,9 @@ IS the finality certificate. Three pieces:
 3. **The division of labor** — recursive/monotone aggregation (shortest
    path, path counting, most-probable) is NOT this feature and never
    was: those are SEMIRING FOLDS and live inside the fixpoint as
-   weighted inference (`solveBounded`/`solveClosed`). Semiring folds in
-   the fixpoint; non-monotone folds at boundaries. Point users at
-   `Weights` for the former, the idiom for the latter.
+   weighted inference (`Query.weighted` over a bounded `Measure`).
+   Semiring folds in the fixpoint; non-monotone folds at boundaries. Point
+   users at a `Measure` for the former, the idiom for the latter.
 
 **The final simplification** (the human's question, August 2026: are all
 aggregations semiring solves?): every aggregation is a ⊕-fold, and ⊕'s
@@ -838,19 +868,21 @@ IDEMPOTENCE decides where the fold may run — because a relational goal
 proves the same answer several ways, and the fork is whether ⊕ cares.
 
 - **⊕ idempotent** (min, max, exists): duplicate derivations fold to
-  nothing, so proof-folds and answer-folds agree — pure `Weights`, today,
-  including THROUGH recursion. These were never Aggregate's; they were
+  nothing, so proof-folds and answer-folds agree — a `Measure`, including
+  THROUGH recursion. These were never Aggregate's; they were
   rings wearing its name.
 - **⊕ non-idempotent** (count, sum): the semantics forks, and the TYPE
-  SYSTEM already polices it — over PROOFS is the counting ring
-  (`solveBounded` refuses it: non-idempotent cannot stream a fixpoint;
-  `solveClosed`'s star handles the acyclic-recursive case and DIVERGES
-  HONESTLY on cycles, where the number genuinely does not exist); over
-  ANSWERS is a fold over the deduped stream a finished solve already
-  returns — the boundary idiom. SQL's COUNT(*) vs COUNT(DISTINCT), typed.
+  SYSTEM already polices it — the counting ring is not bounded, so it
+  cannot be a `Measure` and cannot stream a fixpoint. Over PROOFS the
+  model names what is totalled: the thing counted becomes a column, each
+  one is then its own answer, and on a cycle the rule that makes the set
+  finite is written in the model (`notes/closed-mode-removal.md`, "Naming
+  what is totalled"; `RouteTotalsTest`). Over ANSWERS is a fold over the
+  deduped stream a finished solve already returns — the boundary idiom.
+  SQL's COUNT(*) vs COUNT(DISTINCT), typed.
 - **GROUP BY is table keys**: a weighted tabled call keyed on the group
-  vars IS the grouped fold — `solveBounded` returns (term, fold) per
-  answer term, one min per key in one pass. Non-idempotent per-key folds
+  vars IS the grouped fold — a weighted query reads (term, fold) per
+  row (`Row.value`), one min per key in one pass. Non-idempotent per-key folds
   group at the boundary (`Collectors.groupingBy`).
 - **argmax** is a selective ring carrying (value, witness) — an instance,
   not a feature. **findall** is an ordered (non-commutative) fold —
@@ -863,9 +895,8 @@ the pinned oracle, and the two routes agree by test):
 
     // membero over [1, 2, 2]:
     Aggregate.count(x -> membero(x, l), n)   // n = 2 — answers, closed
-    Weights.solve(g, product(COUNTING), …)
-            .get(COUNTING)                   // 3 — proofs, honestly named, whole-solve
-    g.solve(x).distinct().count()            // 2 — answers, at the boundary
+    Query.of(g).select(x).all().rows().count()   // 3 — derivations, honestly named
+    Query.of(g).solve(x).distinct().count()      // 2 — answers, at the boundary
 
     // solution identity is the whole tuple, never the payload:
     Aggregate.sum((s, v) -> product(s, v), total)
@@ -881,15 +912,15 @@ an infinite region is a measure question, not a count — outside this
 feature.
 
     // min over answers = min over proofs (idempotent), recursion-safe:
-    price(item, x).and(Projection.project(x, v -> factor(MIN_PLUS, v)))
-        → Weights.solve(…, product(MIN_PLUS), …)
+    price(item, x).and(Projection.project(x, v -> COST.factor(v)))
+        → Query.of(…).weighted(COST)
 
     // cheapest per destination — the group IS the table key:
-    Weights.solveBounded(route(a, dest), dest, boundedProduct(MIN_PLUS), …)
+    Query.of(route(a, dest)).weighted(COST).select(dest).rows()   // row.value(COST)
 
     // cyclic graph: answer-count exists, proof-count does not —
-    reachable(1, y).solve(y).distinct().count()   // seals, then folds: correct
-    // solveBounded(COUNTING) refused; solveClosed star diverges loudly:
+    Query.of(reachable(1, y)).solve(y).distinct().count()   // seals, then folds: correct
+    // COUNTING is not a bounded ring, so it is no Measure:
     // the types refuse to invent the number Aggregate.count would have
 
 So the feature dissolves: NOTHING new is built for any fold; the
@@ -898,7 +929,8 @@ to the ring). The keep-or-retire call on `Aggregate`'s signatures is
 DECIDED: the function shape stays as the closed boundary sugar; the
 template-first forms are retired. The routing rule is
 one sentence: DUPLICATE-INSENSITIVE → ring, anywhere; DUPLICATE-SENSITIVE
-→ proofs mean rings-with-star, answers mean fold the stream.
+→ proofs mean naming what is totalled as a column, answers mean fold the
+stream.
 
 **Expressivity check** (the human's deflation question — does the idiom
 lose real programs?). Worked example: "a client's risk score is the
@@ -954,13 +986,16 @@ fine-grained attribution is parked on §8.6's annotation seam.
 
 - `ResiduesTest` / `ResiduesLawsTest` — the monoid: meet, containment,
   absorption flip, leq-reverses-accumulation.
-- `ConditionTest` / `ConditionLawsTest` — the ring: absorption normal form,
-  distributivity, the full bounded ladder.
+- `ConditionTest` / `ConditionLawsTest` / `ConditionValuesTest` — the ring:
+  the normal form over presence and over values, distributivity, the
+  bounded ladder.
+- `MeasuresTest` / `MeasuresLawsTest` — the values: measure by measure, a
+  bounded semiring.
 - `JoinMapTest` / `JoinMapLawsTest` — the cell: strict ascent, the log,
   min-plus and Condition folds side by side, the healed seam.
 - `SchedulingChaosTest` — the order-independence properties (entailment
   dedup, nested consumption, min-plus exactly-once, recursion) across 24
   randomized-scheduler seeds.
 - `TabledUnderDomainsTest`, `TabledUnderNeqTest`, `WhodunnitTest` — TCLP
-  end to end on the new carrier; `WeightedTablingTest`, `ClosedTablingTest`
-  — the weight modes.
+  end to end on the carrier; `WeightedTablingTest`,
+  `WeightedConstrainedRecursionTest` — values on regions, through recursion.

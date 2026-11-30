@@ -5,7 +5,11 @@ package org.clauseway.logic.finitedomain;
 
 import java.util.Optional;
 import org.clauseway.functional.Types;
+import java.util.Collections;
+import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.constraints.store.Constraint;
+import org.clauseway.logic.constraints.store.Revision;
+import org.clauseway.logic.constraints.store.Suspension;
 import org.clauseway.logic.constraints.store.Theory;
 import org.clauseway.logic.finitedomain.domains.Singleton;
 import org.clauseway.logic.goals.Goal;
@@ -83,7 +87,9 @@ public class FiniteDomainConstraints extends LatticeFactor<Domain<Object>, Finit
 	}
 
 	@Override
-	public <T> Goal enforce(Term<T> x) {
-		return EnforceConstraintsFD.enforceConstraints(x);
+	public <T> Fiber<Revision> enforce(Theory<FiniteDomainConstraints> theory, Term<T> x, Knowledge state) {
+		return Fiber.done(Revision.updated(Constraint.of(theory, this))
+				.withSuspend(Suspension.of(Collections.emptyList(), ripe -> true,
+						EnforceConstraintsFD.enforceConstraints(x))));
 	}
 }

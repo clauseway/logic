@@ -25,8 +25,9 @@
  * <p>{@code org.clauseway.logic.tabling} consumes this vocabulary (Call, Answer,
  * Condition, Residues, {@code Answer.capture}) without going through {@code Query};
  * the stores that the slots plant come from {@code org.clauseway.logic.debug},
- * {@code org.clauseway.logic.tabling.table}, {@code org.clauseway.logic.weight} and
- * {@code org.clauseway.logic.goals.optimizer}; enforcement and reification run in
+ * {@code org.clauseway.logic.tabling.table} and
+ * {@code org.clauseway.logic.goals.optimizer}, and the weighted slot plants this
+ * package's own {@code Measures}, keyed by {@code Measure}; enforcement and reification run in
  * {@code org.clauseway.logic.constraints}.
  */
 package org.clauseway.logic.solving;

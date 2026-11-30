@@ -10,7 +10,9 @@ import static org.clauseway.logic.unification.terms.LVar.lvar;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.clauseway.functional.fibers.schedulers.BreadthFirstScheduler;
+import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.logic.constraints.Propagation;
+import org.clauseway.logic.constraints.store.Revision;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.constraints.store.Renaming;
 import org.clauseway.logic.constraints.store.Theory;
@@ -93,8 +95,8 @@ public class LatticeFactorTest {
 		}
 
 		@Override
-		public <T> Goal enforce(Term<T> x) {
-			return Goal.success();
+		public <T> Fiber<Revision> enforce(Theory<FlatConstraints> theory, Term<T> x, Knowledge state) {
+			return Fiber.done(Revision.unchanged());
 		}
 	}
 

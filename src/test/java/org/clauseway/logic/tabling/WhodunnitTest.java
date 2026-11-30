@@ -156,7 +156,7 @@ public class WhodunnitTest {
 		// CONSUMPTION, when labelling her cached witness finds no hour that
 		// fits both of her laws. Elimination from the cached region, not in
 		// the search
-		TableEntry<?> investigationEntry = p.getStore(Table.class).entries().stream()
+		TableEntry investigationEntry = p.getStore(Table.class).entries().stream()
 				.filter(e -> e.getAnswerCount() == 2)
 				.findFirst().orElse(null);
 		assertThat(investigationEntry).isNotNull();

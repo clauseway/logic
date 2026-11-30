@@ -85,6 +85,10 @@ interface Factor<S extends Factor<S>> extends Packaged {
 }
 ```
 
+(As of November 29 2026 `enforce` is built as
+`<T> Fiber<Revision> enforce(Theory<S> theory, Term<T> x, Knowledge state)`:
+it answers a revision, and the driver applies it.)
+
 `enforce` and `reify` stay family-owned. Labelling is policy, not
 structure — FlatConstraints holds enumerable imposition atoms and
 deliberately does not label, and labelling ORDER is where the heuristics

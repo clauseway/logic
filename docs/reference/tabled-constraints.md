@@ -375,9 +375,9 @@ growth.)
    the ring's own absorption (August 2026; formerly a leq insert-guard, then
    a seal-gated antichain): a dominated region is an inert ⊕, a dominating
    one evicts — and delivery timing is finality (ground = 1 streams,
-   conditional sums toward the seal), `condition.md` §6. Weighted modes
-   still refuse residues — now as the missing product instance
-   (`condition.md` §8.2), not a flag.
+   conditional sums toward the seal), `condition.md` §6. A weighted
+   solve keeps a value on each piece of the `Condition`, so an answer
+   with residues carries its value (`WeightedTablingTest`).
 2.5. **Stage 2.5 (locals-as-witnesses) — absorbed into stage 2's final
    form**: "carry the whole delta" subsumed the witness-slot and
    support-closure designs; the escape refusal and its remedy ("ground

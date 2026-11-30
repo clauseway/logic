@@ -1,7 +1,6 @@
 package org.clauseway.logic.constraints.store;
 
 import org.clauseway.functional.fibers.Fiber;
-import org.clauseway.logic.goals.Goal;
 import org.clauseway.vavr.collection.LinkedHashSet;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
@@ -59,9 +58,15 @@ public interface Factor<S extends Factor<S>> extends Packaged {
 	 * of the search — not during propagation. (cKanren's enforce-constraints,
 	 * Alvis et al.)
 	 *
+	 * <p>Answered as the triggers are: the store may read anything and change
+	 * only its own entry. A commit that branches rides the revision as an
+	 * always-ripe suspension, spliced after quiescence, so a record can leave
+	 * the theory in the same answer that states its alternatives.
+	 *
 	 * @param x - the variable about to be reified
+	 * @param state - the live package the commit reads
 	 */
-	<T> Goal enforce(Term<T> x);
+	<T> Fiber<Revision> enforce(Theory<S> theory, Term<T> x, Knowledge state);
 
 	/**
 	 * Render this store's residual constraints into the reified answer: after the

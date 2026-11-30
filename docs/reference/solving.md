@@ -42,10 +42,10 @@ the bug class the old optimizer door shipped (a root built without a
 table) cannot be written.
 
 **Open values, closed slots.** Every slot accepts any value of its kind —
-any `Scheduler` factory, any `Semiring`, any `Table`, and through
+any `Scheduler` factory, any `Measure`, any `Table`, and through
 `slot(Packaged)` any store at all, riding the root with the same dignity
 as the builtins. The set of *semantic* slots is closed on purpose: every
-one that exists required kernel work (tabling modes, the `NamedGoal`
+one that exists required kernel work (tabling, the `NamedGoal`
 hooks, the `defer` rewrite hook), and no builder API could deliver a new
 one. A named capability is a convenience that delegates into the same
 slot list the open door uses.
@@ -55,13 +55,14 @@ slot list the open door uses.
 `profiled` decorates whichever driver resolves with its step listener —
 it composes with `on()`, which the old fused door could not.
 
-**The weighted slot computes the table.** The ring's static type picks
-the tabling mode — plain `Semiring` → a refusing table (weights cannot
-thread through tabled calls), `BoundedSemiring` → streaming weighted
-cells, `ClosedSemiring` → star tabling (`SemiringStore.table`). The
-compatibility matrix is overload resolution; the conflicts (`weighted` ×
-`tabled`, `weighted` × a root already carrying the ring) fall out of the
-slot law with no extra machinery.
+**The weighted slot names the measures.** `weighted(measures…)` plants
+the running `Measures`, each named `Measure` at its ring's one; a
+`factor` for a measure the query does not name is inert. A `Measure` is
+built over a `BoundedSemiring`, so every value threads through tabled
+calls and there is one tabling mode. `weighted` × a root already
+carrying `Measures` falls out of the slot law; `weighted` × `tabled` is
+refused by name at `root()`, because an explicit table may hold answers
+valued under other measures.
 
 `root()` is inspectable — slots check and fill there. `run()` applies the
 optimizer pre-pass (the static-tier rewrite) before entering the goal.
@@ -211,10 +212,11 @@ the one explicit guard-dropping bridge.
 - **Users** — every former `Goal.solve` variant is a slot spelling:
   `Query.of(g).traced(t).solve(x)`, `Query.of(g).on(f).solve(x)`, and
   combinations the fused doors could not express.
-- **Weights** — thin doors over the Query faces; the ⊕-total is plain
-  user code (worlds → stores → reduce). The per-answer pairing stays in
-  `Weights` because a weight is a STORE-resident payload where a
-  condition is answer-resident; it rides `run()`, not `Selection`.
+- **Measures** — a `Measure` states its `factor` as a goal, and the
+  running `Measures` ride the package as a store. At extraction the
+  value joins the answer's `Condition`, one value per region, and a row
+  reads it through `Row.value(measure)`; `all()` is the reading with
+  one row per derivation.
 - **pldb** — `Question` and `GoalProducer` build their roots by slots
   (`tabled(residence)`; the table default) and extract by `capture`; a
   pldb select inherits tracing, profiling, and shared tables for free.
@@ -226,8 +228,8 @@ the one explicit guard-dropping bridge.
 
 The package holds two strata knowingly: the vocabulary (below tabling —
 it never imports upward) and the faces (`Query`/`Selection`/`Row`/`Selector`,
-above everything — they import tabling and weight). The package-granularity
-cycle with tabling and weight is accepted; the discipline lives at class
+above everything — they import tabling). The package-granularity
+cycle with tabling is accepted; the discipline lives at class
 level.
 
 ## 8. Refusals (all loud, all named)
@@ -240,7 +242,7 @@ level.
 | `Row.get` / `Row.ground` | a cell that is not ground, read into Java: the cell (every such cell, for `ground`) named, the solution rendered whole under its residuals; a selector's map meets it at the cell it reads |
 | `Row.get` / `Row.ground` | a row that holds only under a residual about a name the select did not name: the condition named, the solution rendered whole — no selected cell would carry that residual out, so the reading would drop it; select the name, or read it raw |
 | `Any.get` / `Constrained.get` | a slot name, or a cell under residuals, read as a value off `cell` — refused by its rendering |
-| a refusing table | a tabled call under a plain weighted ring |
+| `Row.value` | a measure the query did not compute; a row whose regions hold at different values — no one value is true of it |
 
 ## 9. Lineage
 

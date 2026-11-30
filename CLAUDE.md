@@ -11,7 +11,7 @@ tests.
 1. **TDD.** Write a failing test first, watch it fail, then make it pass. For a bug, first
    write a test that reproduces it.
 2. **The test suite is your safety net.** `mvn test` must end in `BUILD SUCCESS`. Never
-   commit or merge with a red suite. Count today: ~970 tests. If the count drops, you
+   commit or merge with a red suite. Count today: ~1010 tests. If the count drops, you
    deleted or emptied a test — don't.
 3. **Test output must be pristine.** No `System.out.println` in tests or in `src/main`.
    Assert results; don't print them. (One intentional exception is documented below.)
@@ -195,11 +195,6 @@ arguments show their current (deep-walked) values. See `debug/Trace.java`, `debu
 - **Public-API docs** — e.g. most of `FiniteDomain`'s public methods have no javadoc. Low risk.
 - **Dependency modernization** — assertj 3.4.1 and junit 4 are old. Low-medium risk; do
   it as its own change.
-- **Semiring-weighted inference** — turn the engine into a weighted-inference machine
-  (counting, probability, shortest-path, MAP, provenance, learning) via one small `Semiring`
-  abstraction. Follow `docs/design/semiring-inference.md`; Phase 1 (refactor `aggregate`
-  onto `Semiring`) is low-risk and the on-ramp. Later phases are research; don't start those
-  without the human's go-ahead.
 
 ## Where knowledge lives
 
@@ -230,8 +225,7 @@ arguments show their current (deep-walked) values. See `debug/Trace.java`, `debu
   semantic pipeline — uncompress the anonymized answer package, fold,
   group, compress, emit as level sets; the uncompression invariant is the
   load-bearing theorem; fold schedules with two oracles; the answer-set
-  vs derivation-weighting split (payload residence + multiplicity). Read
-  before any Aggregate-onto-Semiring work.
+  vs derivation-weighting split (payload residence + multiplicity).
 - `docs/reference/fixpoint-machine.md` — the shared fixpoint mental model tying the two above
   together, AND why NOT to merge them into one engine prematurely.
 - `docs/shelved/virtual-threads-engine.md` — a Java 21 direct-style-on-virtual-threads engine
@@ -281,11 +275,11 @@ arguments show their current (deep-walked) values. See `debug/Trace.java`, `debu
   (the EnclosingCall coat, the anonymous master, the Region/ledger primitives
   in functional's `fibers/primitives`, the two-edge graph and
   its seal criterion). Read before touching tabling.
-- `docs/reference/star-tabling.md` — AS BUILT: closed-semiring (star) tabling —
-  wait-mode explore with base/edge capture at produce, dependency-ordered
-  sealing (SEALED ⟹ SOLVABLE; one joint solve per edge-graph closure),
-  reader-chain replay emit; the linear-only limit and the
-  bounded-vs-needs-star partition.
+- `docs/shelved/star-tabling.md` — SHELVED: closed-semiring (star) tabling,
+  a mode the engine does not carry — wait-mode explore with base/edge
+  capture at produce, dependency-ordered sealing, reader-chain replay emit;
+  the linear-only limit and the bounded-vs-needs-star partition.
+  `docs/notes/closed-mode-removal.md` holds the reasons.
 - `docs/reference/group-seal.md` — AS BUILT: Tier 2 — sealing sleeper rings via
   the closure walk and the two-phase monotone-counter snapshot; why full SLG
   completion came out to ~60 lines.

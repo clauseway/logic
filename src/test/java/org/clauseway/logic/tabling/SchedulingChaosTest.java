@@ -18,8 +18,7 @@ import org.clauseway.logic.finitedomain.FiniteDomain;
 import org.clauseway.logic.finitedomain.Ints;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.unification.terms.Term;
-import org.clauseway.logic.weight.SemiringStore;
-import org.clauseway.logic.weight.Weights;
+import org.clauseway.logic.solving.Measure;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
 import org.clauseway.functional.tuples.Tuple1;
@@ -31,6 +30,8 @@ import java.util.stream.Collectors;
 import org.junit.Test;
 
 public class SchedulingChaosTest {
+
+	private static final Measure<Long> COST = Measure.of(SchedulingChaosTest.class, "cost", Semirings.MIN_PLUS);
 
 	private static final int SEEDS = 24;
 
@@ -90,10 +91,10 @@ public class SchedulingChaosTest {
 
 	/** The WeightedTablingTest graph: a→b(1), b→d(5), a→c(2), c→d(2). */
 	private static Goal edge(Unifiable<String> x, Unifiable<String> y) {
-		return unify(x, lval("a")).and(unify(y, lval("b"))).and(Weights.factor(Semirings.MIN_PLUS, 1L))
-				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(Weights.factor(Semirings.MIN_PLUS, 5L)))
-				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(Weights.factor(Semirings.MIN_PLUS, 2L)))
-				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(Weights.factor(Semirings.MIN_PLUS, 2L)));
+		return unify(x, lval("a")).and(unify(y, lval("b"))).and(COST.factor(1L))
+				.or(unify(x, lval("b")).and(unify(y, lval("d"))).and(COST.factor(5L)))
+				.or(unify(x, lval("a")).and(unify(y, lval("c"))).and(COST.factor(2L)))
+				.or(unify(x, lval("c")).and(unify(y, lval("d"))).and(COST.factor(2L)));
 	}
 
 	@Test
@@ -110,12 +111,12 @@ public class SchedulingChaosTest {
 								return edge(x, z).and(self.apply(Tuple.of(z, y)));
 							}))));
 			Unifiable<String> dest = lvar();
-			long shortest = Weights.solveBounded(
-							path.apply(Tuple.of(lval("a"), dest)), dest,
-							SemiringStore.boundedProduct(Semirings.MIN_PLUS),
-							f -> RandomizedScheduler.of(f, s))
-					.filter(answer -> answer._1.toString().contains("d"))
-					.map(answer -> answer._2.get(Semirings.MIN_PLUS))
+			long shortest = Query.of(path.apply(Tuple.of(lval("a"), dest)))
+					.weighted(COST)
+					.on(f -> RandomizedScheduler.of(f, s))
+					.select(dest).all().rows()
+					.filter(row -> row.get(dest).equals("d"))
+					.map(row -> row.value(COST))
 					.min(Long::compareTo)
 					.orElseThrow(() -> new AssertionError("no path to d under seed " + s));
 			assertThat(shortest).as("seed %d", s).isEqualTo(4L);
@@ -136,11 +137,11 @@ public class SchedulingChaosTest {
 								return edge(x, z).and(self.apply(Tuple.of(z, y)));
 							}))));
 			Unifiable<String> dest = lvar();
-			List<String> terms = Weights.solveBounded(
-							path.apply(Tuple.of(lval("a"), dest)), dest,
-							SemiringStore.boundedProduct(Semirings.MIN_PLUS),
-							f -> RandomizedScheduler.of(f, s))
-					.map(answer -> answer._1.toString())
+			List<String> terms = Query.of(path.apply(Tuple.of(lval("a"), dest)))
+					.weighted(COST)
+					.on(f -> RandomizedScheduler.of(f, s))
+					.select(dest).all().rows()
+					.map(row -> row.get(dest))
 					.collect(Collectors.toList());
 			assertThat(terms)
 					.as("seed %d delivers each term exactly once", s)
