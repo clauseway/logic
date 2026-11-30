@@ -3,6 +3,7 @@ package org.clauseway.logic.solving;
 // ABOUTME: A cell value in the constraint semiring: an answer's proven regions, each
 // ABOUTME: with the value it holds at, kept in one normal form; ground truth is 1.
 
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.clauseway.functional.algebra.BoundedSemiring;
 import org.clauseway.functional.algebra.Semilattice;
@@ -172,7 +173,17 @@ public final class Condition implements Semilattice<Condition> {
 	 */
 	@Override
 	public boolean absorbedBy(Condition other) {
-		return pieces.forAll(mine -> other.orPiece(mine._1, mine._2) == other);
+		return pieces.forAll(mine -> other.gives(mine._1, mine._2));
+	}
+
+	/**
+	 * Whether the points of {@code region} are already worth {@code value}
+	 * here: the pieces that hold all of them, together, are not improved
+	 * by it. No such piece means the region is not proven here.
+	 */
+	private boolean gives(Residues region, Measures value) {
+		return sumOf(pieces, standingsTo(pieces, region), Standing::holds)
+				.exists(worth -> worth.plus(value).equals(worth));
 	}
 
 	/**
@@ -185,7 +196,7 @@ public final class Condition implements Semilattice<Condition> {
 			return this;
 		}
 		// each held piece is compared with the region once; every question below reads the answer
-		Vector<Standing> standings = pieces.map(piece -> Standing.of(piece._1, region));
+		Vector<Standing> standings = standingsTo(pieces, region);
 		int at = members.containsKey(region)
 				? pieces.indexWhere(piece -> piece._1.equals(region))
 				: standings.indexOf(Standing.SAME);
@@ -208,7 +219,7 @@ public final class Condition implements Semilattice<Condition> {
 	 * give, and it becomes a piece only when the arrival improves on that.
 	 */
 	private Condition orFresh(Residues region, Measures arriving, Vector<Standing> standings) {
-		Option<Measures> covered = sumOfWider(standings);
+		Option<Measures> covered = sumOf(pieces, standings, Standing.WIDER::equals);
 		Measures value = covered.map(worth -> worth.plus(arriving)).getOrElse(arriving);
 		if (covered.contains(value)) {
 			return this;
@@ -236,24 +247,22 @@ public final class Condition implements Semilattice<Condition> {
 	private static Vector<Tuple2<Residues, Measures>> takingIn(
 			Vector<Tuple2<Residues, Measures>> grown, Tuple2<Residues, Measures> piece, Measures arriving) {
 		Measures inside = piece._2.plus(arriving);
-		return sumOfSubsumers(grown, piece._1).contains(inside)
+		return sumOf(grown, standingsTo(grown, piece._1), Standing.WIDER::equals).contains(inside)
 				? Vector.empty()
 				: Vector.of(Tuple.of(piece._1, inside));
 	}
 
-	/** The ⊕ of the values of the pieces standing wider; none when no piece does. */
-	private Option<Measures> sumOfWider(Vector<Standing> standings) {
-		return pieces.zip(standings)
-				.filter(held -> held._2 == Standing.WIDER)
-				.map(held -> held._1._2)
-				.reduceOption(Measures::plus);
+	/** How each of {@code held} stands to {@code region}, in the same order. */
+	private static Vector<Standing> standingsTo(Vector<Tuple2<Residues, Measures>> held, Residues region) {
+		return held.map(piece -> Standing.of(piece._1, region));
 	}
 
-	/** The ⊕ of the values of every piece strictly wider than {@code region}; none when no piece is. */
-	private static Option<Measures> sumOfSubsumers(Vector<Tuple2<Residues, Measures>> candidates, Residues region) {
-		return candidates
-				.filter(candidate -> Standing.of(candidate._1, region) == Standing.WIDER)
-				.map(Tuple2::_2)
+	/** The ⊕ of the values of the pieces whose standing is {@code counted}; none when no piece's is. */
+	private static Option<Measures> sumOf(Vector<Tuple2<Residues, Measures>> held, Vector<Standing> standings,
+			Predicate<Standing> counted) {
+		return held.zip(standings)
+				.filter(piece -> counted.test(piece._2))
+				.map(piece -> piece._1._2)
 				.reduceOption(Measures::plus);
 	}
 
@@ -268,6 +277,11 @@ public final class Condition implements Semilattice<Condition> {
 				return covered ? SAME : WIDER;
 			}
 			return covered ? NARROWER : APART;
+		}
+
+		/** The held region holds every point of the other. */
+		boolean holds() {
+			return this == SAME || this == WIDER;
 		}
 	}
 

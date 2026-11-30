@@ -128,6 +128,41 @@ public class ConditionValuesTest {
 	}
 
 	@Test
+	public void aConditionIsAbsorbedWhenNoPieceOfItImprovesTheOther() {
+		assertThat(piece(NARROW, 300L).absorbedBy(piece(WIDE, 250L))).isTrue();
+		assertThat(piece(NARROW, 300L).absorbedBy(piece(NARROW, 250L))).isTrue();
+		assertThat(piece(NARROW, 250L).absorbedBy(piece(NARROW, 250L))).isTrue();
+		assertThat(Condition.ZERO.absorbedBy(piece(NARROW, 250L))).isTrue();
+	}
+
+	@Test
+	public void aConditionIsNotAbsorbedWhenAPieceOfItImprovesTheOther() {
+		// a better value on the same region, on a narrower one, and a region the other does not cover
+		assertThat(piece(NARROW, 100L).absorbedBy(piece(NARROW, 250L))).isFalse();
+		assertThat(piece(NARROW, 100L).absorbedBy(piece(WIDE, 250L))).isFalse();
+		assertThat(piece(WIDE, 300L).absorbedBy(piece(NARROW, 250L))).isFalse();
+		assertThat(piece(APART, 300L).absorbedBy(piece(WIDE, 250L))).isFalse();
+		assertThat(piece(NARROW, 300L).or(piece(APART, 300L)).absorbedBy(piece(WIDE, 250L))).isFalse();
+	}
+
+	@Test
+	public void aConditionIsAbsorbedByWiderPiecesTogether() {
+		Condition around = pair(LEFT, 1L, 5L).or(pair(RIGHT, 5L, 1L));
+
+		assertThat(pair(NARROW, 1L, 1L).absorbedBy(around)).isTrue();
+		assertThat(pair(NARROW, 0L, 1L).absorbedBy(around)).isFalse();
+	}
+
+	@Test
+	public void aConditionIsAbsorbedByANarrowerPieceThatHoldsTheWiderValue() {
+		// the narrow piece holds 100, and its points are worth no more from the wide piece
+		Condition held = piece(WIDE, 250L).or(piece(NARROW, 100L));
+
+		assertThat(piece(NARROW, 100L).absorbedBy(held)).isTrue();
+		assertThat(piece(NARROW, 50L).absorbedBy(held)).isFalse();
+	}
+
+	@Test
 	public void andMeetsRegionsAndMultipliesValues() {
 		assertThat(piece(WIDE, 300L).and(piece(NARROW, 250L))).isEqualTo(piece(NARROW, 550L));
 	}
