@@ -48,6 +48,16 @@ public class ConditionValuesTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
+	public void theTrueRegionIsOnePieceHoweverManyValuesArrive() {
+		assertThat(piece(Residues.TRUE, 300L).or(piece(Residues.TRUE, 250L)).pieces())
+				.containsExactly(Tuple.of(Residues.TRUE, cost(250L)));
+		// under a partial order neither value wins: the one piece holds the best of each measure
+		assertThat(pair(Residues.TRUE, 1L, 5L).or(pair(Residues.TRUE, 5L, 1L)).pieces())
+				.containsExactly(Tuple.of(Residues.TRUE, MinPlusPair.cost(1L, 1L)));
+	}
+
+	@Test
 	public void aPieceAtValueZeroIsAbsent() {
 		assertThat(Condition.of(NARROW, COSTS.zero())).isEqualTo(Condition.ZERO);
 	}
