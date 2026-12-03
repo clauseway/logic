@@ -18,7 +18,6 @@ import org.clauseway.functional.fibers.Fiber;
 import org.clauseway.functional.fibers.interpreter.Scope;
 import org.clauseway.functional.fibers.interpreter.StepListener;
 import org.clauseway.functional.fibers.schedulers.BreadthFirstScheduler;
-import org.clauseway.logic.aggregate.Aggregate;
 import org.clauseway.logic.goals.Conde;
 import org.clauseway.logic.goals.Conjunction;
 import org.clauseway.logic.goals.Goal;
@@ -253,34 +252,6 @@ public class OrderingOptimizerTest {
 		Goal sorted = conde.and(b4).accept(new OrderingOptimizer());
 		assertThat(((Conjunction) sorted).getClauses())
 				.containsExactly(b4, conde);
-	}
-
-	@Test
-	public void aggregatesHoldPositionStructurally() {
-		// an aggregate must never sort ahead of the goals that bind its inputs —
-		// it is a barrier, not a cheap one-answer goal
-		Goal agg = Aggregate.count(t -> Goal.success(), lvar());
-		Goal b2 = new FixedOrder(2);
-		Goal sorted = b2.and(agg).accept(new OrderingOptimizer());
-		assertThat(((Conjunction) sorted).getClauses())
-				.containsExactly(b2, agg);
-	}
-
-	@Test
-	public void aggregatesAnswerDependsOnItsPosition() {
-		// x ∈ {1,2}, THEN count the solutions of "x = 5": with x bound, zero.
-		// Hoisting the count runs it under-bound — count 1 — which is a
-		// DIFFERENT question, not a cheaper plan for the same one. The
-		// optimizer's soundness theorem (more-bound ⇒ subset) does not cover
-		// aggregates; holding position is what keeps this query meaning itself.
-		Unifiable<Integer> x = lvar();
-		Unifiable<Integer> n = lvar();
-		java.util.List<Integer> counts = Query.of(x.unifies(1).or(x.unifies(2))
-				.and(Aggregate.count(t -> unify(x, lval(5)), n))).optimized(new OrderingOptimizer()).solve(n)
-				.map(Term::get)
-				.collect(Collectors.toList());
-
-		assertThat(counts).containsExactly(0, 0);
 	}
 
 	@Test

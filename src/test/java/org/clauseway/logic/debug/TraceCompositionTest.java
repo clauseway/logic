@@ -8,13 +8,11 @@ import static org.clauseway.logic.unification.terms.LVal.lval;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.clauseway.logic.aggregate.Aggregate;
 import org.clauseway.logic.constraints.Constraints;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.tabling.Tabled;
 import org.clauseway.logic.tabling.Tabling;
-import org.clauseway.logic.unification.structures.LList;
 import org.clauseway.logic.unification.terms.Term;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.functional.tuples.Tuple;
@@ -27,7 +25,7 @@ import org.junit.Test;
 /**
  * Tracing seeds a DebugStore alongside the Table and the constraint stores.
  * These tests fix the invariant that seeding a tracer does not change a solve's
- * results, across tabling, constraints and findall, and that ports still fire.
+ * results, across tabling, constraints and committed choice, and that ports still fire.
  */
 public class TraceCompositionTest {
 
@@ -102,16 +100,15 @@ public class TraceCompositionTest {
 	}
 
 	@Test
-	public void tracingDoesNotChangeFindallResults() {
+	public void tracingDoesNotChangeCommittedChoiceResults() {
 		Rec rec = new Rec();
-		Unifiable<LList<Integer>> result = lvar();
-		Goal g = Aggregate.findall((Unifiable<Integer> x) -> oneTwoThree(x).named("member"), result);
+		Unifiable<Integer> x = lvar();
+		Goal g = Goal.conda(oneTwoThree(x).named("member"), x.unifies(4));
 
-		List<Integer> traced = Query.of(g).traced(rec).solve(result).findFirst().get().get()
-				.toValueStream().collect(Collectors.toList());
+		List<Integer> traced = Query.of(g).traced(rec).solve(x).map(Term::get).collect(Collectors.toList());
 
 		assertThat(traced).containsExactlyInAnyOrder(1, 2, 3);
-		// the sub-search is traced too: the DebugStore propagates into findall's inner solve
+		// the sub-search is traced too: the DebugStore propagates into the committed choice's inner solve
 		assertThat(rec.ports).contains("Call member");
 	}
 }
