@@ -10,8 +10,7 @@
  * {@link org.clauseway.logic.goals.NamedGoal} (the tracing and profiling hook).
  * {@link org.clauseway.logic.goals.Knowledge} is the immutable solver state: the
  * substitutions plus {@link org.clauseway.logic.goals.Packaged} stores keyed by class,
- * which is how the tracer, the tables, the optimizer and
- * {@link org.clauseway.logic.goals.Watermark} are carried through the search.
+ * which is how the tracer, the tables and the optimizer are carried through the search.
  * {@link org.clauseway.logic.goals.Logic} and {@link org.clauseway.logic.goals.Matche}
  * are the relational standard library (list relations, {@code exist}, {@code project},
  * pattern-matching cases); {@link org.clauseway.logic.goals.Exhaustion} certifies that a
