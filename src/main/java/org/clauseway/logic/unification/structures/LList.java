@@ -1,14 +1,10 @@
 package org.clauseway.logic.unification.structures;
 
 import static org.clauseway.logic.constraints.Constraints.unify;
-import static org.clauseway.logic.goals.Matche.llist;
-import static org.clauseway.logic.goals.Matche.matche;
-import static org.clauseway.logic.unification.terms.LVar.lvar;
 import static org.clauseway.vavr.Predicates.not;
 
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Logic;
-import org.clauseway.functional.tuples.Function3;
 import org.clauseway.vavr.collection.Array;
 import org.clauseway.vavr.control.Option;
 import java.util.ArrayList;
@@ -18,7 +14,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Objects;
 import java.util.function.BiFunction;
-import java.util.function.BinaryOperator;
 import java.util.function.IntFunction;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
@@ -124,50 +119,13 @@ public class LList<A> {
 			Unifiable<LList<A>> lhs,
 			Unifiable<LList<B>> rhs,
 			BiFunction<Unifiable<A>, Unifiable<B>, Goal> relation) {
-		return zipReduce(lhs, rhs, relation, Goal::and);
-	}
-
-	public static <A, B> Goal zipReduce(
-			Unifiable<LList<A>> lhs,
-			Unifiable<LList<B>> rhs,
-			BiFunction<Unifiable<A>, Unifiable<B>, Goal> zip,
-			BinaryOperator<Goal> reduce) {
 		return unify(lhs, LList.empty()).and(unify(rhs, LList.empty()))
 				.or(Logic.<A, LList<A>, B, LList<B>> exist(
 						(lhsHead, lhsTail, rhsHead, rhsTail) ->
 								unify(lhs, LList.of(lhsHead, lhsTail))
 										.and(unify(rhs, LList.of(rhsHead, rhsTail)))
-										.and(reduce.apply(
-												zip.apply(lhsHead, rhsHead),
-												Goal.defer(() -> zipReduce(lhsTail, rhsTail, zip, reduce))))));
-	}
-
-	public static <A> Goal foldRight(
-			Unifiable<LList<A>> lst,
-			Unifiable<A> init,
-			Unifiable<A> reduced,
-			// next = reducer(prev, current)
-			Function3<Unifiable<A>, Unifiable<A>, Unifiable<A>, Goal> reducer) {
-		Unifiable<A> next = lvar();
-		return matche(lst,
-				llist(() -> reduced.unifies(init)),
-				llist((current, tail) ->
-						Goal.defer(() -> foldRight(tail, init, next, reducer))
-								.and(reducer.apply(reduced, next, current))));
-	}
-
-	public static <A> Goal foldLeft(
-			Unifiable<LList<A>> lst,
-			Unifiable<A> init,
-			Unifiable<A> reduced,
-			// next = reducer(prev, current)
-			Function3<Unifiable<A>, Unifiable<A>, Unifiable<A>, Goal> reducer) {
-		Unifiable<A> next = lvar();
-		return matche(lst,
-				llist(() -> reduced.unifies(init)),
-				llist((current, tail) ->
-						reducer.apply(next, init, current)
-								.and(Goal.defer(() -> foldLeft(tail, next, reduced, reducer)))));
+										.and(relation.apply(lhsHead, rhsHead))
+										.and(Goal.defer(() -> map(lhsTail, rhsTail, relation)))));
 	}
 
 	@Override

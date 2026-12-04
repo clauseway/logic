@@ -5,8 +5,7 @@
  * The structured values the unifier takes apart member by member.
  * {@link org.clauseway.logic.unification.structures.LList} is a cons cell of a
  * head term and a tail term, so a list may end in a variable (an improper
- * list); it also holds the relational list goals ({@code map},
- * {@code zipReduce}, {@code foldLeft}, {@code foldRight}) and a
+ * list); it also holds the relational list goal {@code map} and a
  * {@code Collector} into a list.
  * {@link org.clauseway.logic.unification.structures.LTree} is a value term
  * with an {@code LList} of child trees. Both are held inside an

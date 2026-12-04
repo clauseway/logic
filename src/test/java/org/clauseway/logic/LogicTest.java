@@ -500,44 +500,26 @@ public class LogicTest {
 	}
 
 	@Test
-	public void foldRightTest() {
-		Unifiable<Integer> result = lvar();
+	public void mapRelatesTwoListsElementByElement() {
+		Unifiable<LList<Integer>> doubled = lvar();
 
-		Assertions.assertThat(Query.of(LList.foldRight(
-								LList.ofAll(1, 2, 3, 4, 5, 6),
-								lval(5),
-								result,
-								(acc, lhs, rhs) -> Logic.project(lhs, rhs, (l, r) -> acc.unifies(l + r)))).on(TestSchedulers.factory()).solve(result)
+		Assertions.assertThat(Query.of(LList.map(
+								LList.ofAll(1, 2, 3),
+								doubled,
+								(item, twice) -> Logic.project(item, value -> twice.unifies(value * 2)))).on(TestSchedulers.factory()).solve(doubled)
 						.map(Term::get)
+						.map(l -> l.toValueStream().collect(Collectors.toList()))
 						.collect(Collectors.toList()))
-				.containsExactly(26);
+				.containsExactly(Arrays.asList(2, 4, 6));
 	}
 
 	@Test
-	public void foldRightTest2() {
-		Unifiable<Integer> result = lvar();
-
-		Assertions.assertThat(Query.of(LList.foldRight(
-								LList.ofAll(30, 15, 10, 5),
-								lval(0),
-								result,
-								(acc, lhs, rhs) -> Logic.project(lhs, rhs, (l, r) -> acc.unifies(l - r)))).on(TestSchedulers.factory()).solve(result)
-						.map(Term::get)
+	public void mapFailsOnListsOfDifferentLengths() {
+		Assertions.assertThat(Query.of(LList.<Integer, Integer> map(
+								LList.ofAll(1, 2, 3),
+								LList.ofAll(1, 2),
+								Unifiable::unifies)).on(TestSchedulers.factory()).solve(lvar())
 						.collect(Collectors.toList()))
-				.containsExactly(-60);
-	}
-
-	@Test
-	public void foldLeftTest() {
-		Unifiable<Integer> result = lvar();
-
-		Assertions.assertThat(Query.of(LList.foldLeft(
-								LList.ofAll(30, 15, 10, 5),
-								lval(60),
-								result,
-								(acc, lhs, rhs) -> Logic.project(lhs, rhs, (l, r) -> acc.unifies(l - r)))).on(TestSchedulers.factory()).solve(result)
-						.map(Term::get)
-						.collect(Collectors.toList()))
-				.containsExactly(0);
+				.isEmpty();
 	}
 }
