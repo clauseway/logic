@@ -92,7 +92,7 @@
      - **What was removed.** `aggregate/Aggregate` and its package;
        `constraints/Subsolve`, `goals/Watermark`, the three watermark
        checks and `withoutOwed` in `Propagation`, which nothing else
-       read. The glossary entry **closedness refusal** is retired.
+       read.
      - **The tests.** `AggregateTest` (28), `AggregateTablingPinTest`
        (3) and `OwedConditionTest` (3) are deleted with what they
        tested. The two tests of `OrderingOptimizerTest` that held an
@@ -100,8 +100,11 @@
        `anExplicitBarrierHoldsPosition` stays. The trace test of a
        sub-search now reads a committed choice
        (`tracingDoesNotChangeCommittedChoiceResults`).
-     - **Not ruled.** Aggregation for a user of logic without pldb:
-       what stays is the fold over a finished solve in Java.
+     - **Ruled (the human, December 5 2026).** There is no
+       aggregation without pldb. A user of logic alone folds over a
+       finished solve in Java. The glossary entries **closedness
+       refusal** and **birth watermark** are retired, and `LVar` no
+       longer gives out its birth counter.
      - **`LList`.** `zipReduce`, `foldLeft` and `foldRight`, whose
        deletion was held for this, are deleted with their three tests
        in `LogicTest`. `map` stays, with two tests of its own.

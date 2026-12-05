@@ -140,8 +140,6 @@ rating pass can stop at any section boundary and still be useful.
 - [x] **measure / Measures** — a measure is the named key of one value a query computes, with its bounded ring; Measures is the bundle of one value per measure riding the package, combining itself measure by measure; asked for by `Query.weighted`, read by `Row.value`. Retires *SemiringStore* and *solveBounded / solveClosed*. *(solving/Measure, solving/Measures)*
 - [x] **proofs vs answers fork** — non-idempotent folds (count, sum) mean two different numbers: over derivations (rings) or over the deduped answer set (boundary folds); idempotent folds don't care. *(condition.md §8.7)*
 - [x] **boundary idiom / solve→fold→seed** — aggregate over a FINISHED solve's stream in the host language, seed the next solve with the result as a fact table; strata as explicit solves. *(condition.md §8.7)*
-- [x] **closedness refusal** — today's Aggregate must refuse any sub-goal capturing a pre-existing variable; the correctness fix that survived four deflations. *(condition.md §8.7)*
-- [x] **birth watermark** — record the variable counter at a boundary; anything older, undeclared and unground that leaked into a sub-result refuses loudly, named. *(condition.md §8.7)*
 - [x] **GROUP BY is table keys** — a weighted tabled call keyed on the group vars IS the grouped fold. *(condition.md §8.7)*
 
 ## 8. Research vocabulary (condition.md §8, nogood-store, domain-layer — the newest layer)
