@@ -783,7 +783,7 @@ because they are born at 1. Failure is the easier half of knowledge.
 ### 8.7 Aggregation as an owed condition
 
 Aggregates are the engine's standing non-monotonicity debt (the human's
-long-running worry): `Aggregate(x, g(x,y), z)` runs a sub-search whose
+long-running worry): an aggregate over `g(x, y)` runs a sub-search whose
 extension depends on knowledge that may still grow — evaluated eagerly
 at its conjunct position, it reads a world that is not final, and a
 stale aggregate is WRONG, not weak. Negation (§8.5) is its boolean case
@@ -823,38 +823,26 @@ with what killed it:
 is surrounded by a host language that already has folds; the boundary
 IS the finality certificate. Three pieces:
 
-1. **The closedness refusal** — SHIPPED (August 2026). The sound
-   primary form is the CLOSED aggregate: the sub-goal is a
-   self-contained program, branch-independent, deterministic. AS BUILT:
-   every `Aggregate` primitive is function-shaped —
-   `count(x -> g(x), n)` — the body receives a template born inside the
-   aggregate's scope, so a closed body carries no pre-existing variable
-   by construction; the template-first forms are gone (their template
-   pre-existed by construction and could never carry the mark). The
-   birth watermark (`LVar.getBirth()`, the monotone counter; `Watermark`
-   is a mode marker riding the sub-solve's packages) refuses at every
-   door outside knowledge has: the BINDING seam (`Propagation.resolve`,
-   ahead of both the agenda and the pure fast path — prefix keys and
-   value leaves), the STATEMENT seam (`Knowledge.withStored`, the one door
-   `activate` and Disequality's direct park both pass; `Stored.terms()`
-   names what an item speaks about), and the SUSPENSION seam
-   (`Propagation.suspend`, BEFORE the ripeness test — watched is the
-   body's declared read surface, and an upward-closed condition can
-   pass without the watched terms being bound). Each check deep-walks
-   first, so a pre-existing variable already bound to a value dissolves
-   before any comparison — ground knowledge is spent, the free surface
-   is what refuses — and a refusal names EVERY offending variable its
-   event carries. (The general watermark detector — declared surfaces
-   checked against actual capture — still serves §8.1's
-   state-independent bodies and the assembler's fragment hygiene;
-   undeclared reads off the relational vocabulary remain its territory,
-   not this check's.)
+1. **The closed form inside a solve** — pldb's aggregating literal.
+   logic has no aggregate goal. A call of a pldb literal with an
+   aggregation marker in a column, as in
+   `liveReservation(min(first), isbn, ignored(), ignored())`, is a call
+   of a generated rule: its head keeps the group columns and the
+   result, and its body waits for the full relation to complete before
+   it folds the distinct rows of each group. A group with no row gives
+   no row. A row with a free column, or one that holds under a
+   condition, refuses, and so does an aggregation inside its own
+   recursion (pldb `AggregatingTest`; the design is pldb's
+   `docs/notes/an-aggregation-is-a-marker-in-a-column.md`). The
+   `Aggregate` class that stood here, its closed sub-solve and the
+   birth watermark that refused a captured variable are retired
+   (`notes/closed-mode-removal.md`, obligation 8).
 2. **The idiom** — solve₁ → fold in the host language → seed solve₂
    with the result as a fact table (the row-set store is the carrier).
    Strata made explicit as solves; stratified aggregation and stratified
    negation-as-failure (count = 0) both fall out; the old
-   findall-over-a-cold-table breakage disappears because a closed
-   aggregate's sub-solve OWNS its tables.
+   findall-over-a-cold-table breakage disappears because the fold reads
+   a finished solve.
 3. **The division of labor** — recursive/monotone aggregation (shortest
    path, path counting, most-probable) is NOT this feature and never
    was: those are SEMIRING FOLDS and live inside the fixpoint as
@@ -869,8 +857,8 @@ proves the same answer several ways, and the fork is whether ⊕ cares.
 
 - **⊕ idempotent** (min, max, exists): duplicate derivations fold to
   nothing, so proof-folds and answer-folds agree — a `Measure`, including
-  THROUGH recursion. These were never Aggregate's; they were
-  rings wearing its name.
+  THROUGH recursion. These were never an aggregate goal's work; they
+  are rings.
 - **⊕ non-idempotent** (count, sum): the semantics forks, and the TYPE
   SYSTEM already polices it — the counting ring is not bounded, so it
   cannot be a `Measure` and cannot stream a fixpoint. Over PROOFS the
@@ -888,21 +876,17 @@ proves the same answer several ways, and the fork is whether ⊕ cares.
   not a feature. **findall** is an ordered (non-commutative) fold —
   boundary by nature.
 
-The worked pairs (`Aggregate.count` counts the DISTINCT solutions of
-its closed sub-solve — the staleness bug died with the closed form, the
-proofs-conflation with the set-semantics fold; the boundary idiom is
-the pinned oracle, and the two routes agree by test):
+The worked pairs (a count over answers counts the DISTINCT solutions;
+the boundary idiom is the oracle):
 
     // membero over [1, 2, 2]:
-    Aggregate.count(x -> membero(x, l), n)   // n = 2 — answers, closed
     Query.of(g).select(x).all().rows().count()   // 3 — derivations, honestly named
     Query.of(g).solve(x).distinct().count()      // 2 — answers, at the boundary
 
     // solution identity is the whole tuple, never the payload:
-    Aggregate.sum((s, v) -> product(s, v), total)
-    // product(a, 10), product(b, 10) → 20, never 10
+    // product(a, 10), product(b, 10) sums to 20, never 10
 
-A NON-GROUND solution refuses the fold (`Reified.isGround`): a free
+A NON-GROUND solution has no place in the fold: a free
 name denotes infinitely many distinct tuples, so no finite count
 exists — and counting answer RECORDS instead would be
 representation-sensitive (one region or two records for the same set
@@ -921,13 +905,12 @@ feature.
     // cyclic graph: answer-count exists, proof-count does not —
     Query.of(reachable(1, y)).solve(y).distinct().count()   // seals, then folds: correct
     // COUNTING is not a bounded ring, so it is no Measure:
-    // the types refuse to invent the number Aggregate.count would have
+    // the types refuse to invent a count over proofs
 
-So the feature dissolves: NOTHING new is built for any fold; the
-closedness refusal survives (it guards the sub-solve's inputs, orthogonal
-to the ring). The keep-or-retire call on `Aggregate`'s signatures is
-DECIDED: the function shape stays as the closed boundary sugar; the
-template-first forms are retired. The routing rule is
+So the feature dissolves inside logic: no aggregate goal is kept for
+any fold. The keep-or-retire call on `Aggregate` is DECIDED: it is
+retired whole, and the closed form inside a solve is pldb's
+aggregating literal (piece 1). The routing rule is
 one sentence: DUPLICATE-INSENSITIVE → ring, anywhere; DUPLICATE-SENSITIVE
 → proofs mean naming what is totalled as a column, answers mean fold the
 stream.
@@ -950,6 +933,8 @@ relation becomes strata or a mode-restricted call). The recoverable
 sugar, precisely: a relation form that REQUIRES its correlate ground
 (refuse loudly on a free call), runs the per-key closed count, and
 memoizes through tabling — nested syntax restored, zero new answers.
+pldb's aggregating literal is that sugar as built, and wider: a free
+group column is answered with one row per group the relation lists.
 
 **The gated residual** — aggregates over branch-local CONSTRAINT STATE
 (lookahead counting: "the value leaving the most feasible options";

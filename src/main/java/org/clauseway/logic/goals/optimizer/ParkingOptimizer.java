@@ -17,7 +17,7 @@ import java.util.Optional;
  * {@link Parking} that records the disjunction in the package's {@link Parked}
  * and succeeds; postings resolve, propagators cascade, suspensions ripen,
  * bodies unfold. When a {@link Barrier} is crossed — the answer leaving, a
- * tabled call, committed choice, an aggregate — the pass forks the parked
+ * tabled call, committed choice — the pass forks the parked
  * disjunctions one at a time, each child crossing again, until none is left.
  * Every fork therefore sees the fixpoint of every determinate conjunct in the
  * branch, wherever it was written.

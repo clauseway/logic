@@ -26,7 +26,6 @@ import org.clauseway.logic.goals.Conjunction;
 import org.clauseway.logic.goals.Goal;
 import org.clauseway.logic.goals.Knowledge;
 import org.clauseway.logic.goals.Packaged;
-import org.clauseway.logic.goals.Watermark;
 import org.clauseway.logic.unification.Prefix;
 import org.clauseway.logic.unification.Substitutions;
 import org.clauseway.logic.unification.terms.LVar;
@@ -84,7 +83,6 @@ public final class Propagation {
 	/** The imposition body behind {@link #resolve} — the bulk binding load. */
 	static Goal resolution(Prefix prefix) {
 		return p -> {
-			Watermark.check(p, prefix);
 			if (prefix.isEmpty()) {
 				return Cont.just(p);
 			}
@@ -115,9 +113,6 @@ public final class Propagation {
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	static Goal activation(Atom<?> item) {
 		return s -> {
-			// the watermark's statement seam: the atom's watched surface is
-			// the body's declared read surface
-			Watermark.check(s, item.watched());
 			Constraint pair = (Constraint) Constraint.in(s, (Class) item.getFactorClass()).getOrNull();
 			if (pair == null) {
 				// registration precedes this body; the landed check refuses
@@ -193,11 +188,6 @@ public final class Propagation {
 	public static Goal suspend(Iterable<? extends Term<?>> watched,
 			Predicate<Substitutions> ripe, Goal body) {
 		return s -> {
-			// watched is the body's DECLARED read surface — checked before
-			// ripeness, because an upward-closed condition can pass without
-			// the watched terms being bound, and reads are invisible to the
-			// binding and statement seams
-			Watermark.check(s, watched);
 			return ripe.test(s.substitution()) ?
 					body.apply(s) :
 					Cont.just(s.withStore(Suspensions.EMPTY)
@@ -347,15 +337,6 @@ public final class Propagation {
 		return p.getStores().get(Suspensions.class)
 				.map(sus -> !((Suspensions) sus).parked.isEmpty())
 				.getOrElse(false);
-	}
-
-	/**
-	 * The package with the enclosing branch's owed conditions set aside: what a
-	 * closed read starts from. They are inert inside it — the watermark forbids
-	 * binding their variables — and they ripen in the branch that owns them.
-	 */
-	static Knowledge withoutOwed(Knowledge p) {
-		return p.getStores().get(Suspensions.class).isDefined() ? p.putStore(Suspensions.EMPTY) : p;
 	}
 
 	/**

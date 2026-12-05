@@ -82,11 +82,39 @@
      a network with a cycle once a route passes no port twice. Without
      that rule the cyclic case does not terminate: the test times out
      (checked once by hand, November 29 2026, not kept as a test).
-  8. **The aggregating literal, and aggregation leaves logic.** OPEN.
-     The human's ruling (November 28 2026): this is the piece the arc
-     still misses. It replaces obligation 5 of `one-cell-two-readers.md`,
-     which said `Aggregate` is rebuilt; it is removed instead. Not
-     started. Read in the code on November 28 2026, nothing run:
+  8. **The aggregating literal, and aggregation leaves logic.** DONE
+     (December 3 2026), on branch `aggregate-removal`; the design that
+     was built is pldb's
+     `docs/notes/an-aggregation-is-a-marker-in-a-column.md`, a marker
+     in a column and not the builder terminal sketched below.
+     - **The receipt.** library's `queueHead` and its loan-limit denial
+       are written with markers, its 53 tests green.
+     - **What was removed.** `aggregate/Aggregate` and its package;
+       `constraints/Subsolve`, `goals/Watermark`, the three watermark
+       checks and `withoutOwed` in `Propagation`, which nothing else
+       read.
+     - **The tests.** `AggregateTest` (28), `AggregateTablingPinTest`
+       (3) and `OwedConditionTest` (3) are deleted with what they
+       tested. The two tests of `OrderingOptimizerTest` that held an
+       aggregate in place are deleted: an aggregate was a barrier, and
+       `anExplicitBarrierHoldsPosition` stays. The trace test of a
+       sub-search now reads a committed choice
+       (`tracingDoesNotChangeCommittedChoiceResults`).
+     - **Ruled (the human, December 5 2026).** There is no
+       aggregation without pldb. A user of logic alone folds over a
+       finished solve in Java. The glossary entries **closedness
+       refusal** and **birth watermark** are retired, and `LVar` no
+       longer gives out its birth counter.
+     - **`LList`.** `zipReduce`, `foldLeft` and `foldRight`, whose
+       deletion was held for this, are deleted with their three tests
+       in `LogicTest`. `map` stays, with two tests of its own.
+
+     The record of November 28 and 29 2026, as it was written before
+     the build. The human's ruling (November 28 2026): this is the
+     piece the arc still misses. It replaces obligation 5 of
+     `one-cell-two-readers.md`, which said `Aggregate` is rebuilt; it
+     is removed instead. Read in the code on November 28 2026, nothing
+     run:
      - **What exists.** `aggregate/Aggregate` (268 lines, six doors:
        `findall`, `count`, two `sum`, `max`, `min`) over
        `constraints/Subsolve` (72 lines). pldb has no `.aggregating`.

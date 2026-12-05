@@ -9,7 +9,11 @@
   and deleted, August 2026) and sound collection
   (`AggregateTablingPinTest` @ ca27203 pins findall/count over cold
   tabled goals at the TRUE counts — "count over a tabled goal is
-  negation-safe" — so the vacuous-success hazard is closed); the ∃/∀
+  negation-safe" — so the vacuous-success hazard is closed; that test,
+  `Aggregate` and the closed solve are no longer in logic, see
+  `closed-mode-removal.md` obligation 8, so this receipt stands only at
+  that commit and the closed-solve stage named below must be rebuilt
+  before this note is built); the ∃/∀
   pair (`NogoodsUnderTablingTest`) receipts why witness literals may
   not ride a complement live
 - **imports**: proposed, not yet adopted — "constructive negation"

@@ -47,8 +47,19 @@ public final class Exhaustion {
 	 * missing the snapshot.
 	 */
 	public static <T> Fiber<List<T>> collected(Cont<T, Nothing> exploration) {
+		return collected(Scope.scope(), exploration);
+	}
+
+	/**
+	 * {@link #collected(Cont)} under the reader's name: a collection that
+	 * waits for what can never end is refused by who waits.
+	 */
+	public static <T> Fiber<List<T>> collected(String reader, Cont<T, Nothing> exploration) {
+		return collected(Scope.scope(reader), exploration);
+	}
+
+	private static <T> Fiber<List<T>> collected(Scope sub, Cont<T, Nothing> exploration) {
 		Queue<T> delivered = new ConcurrentLinkedQueue<>();
-		Scope sub = Scope.scope();
 		return Fiber.claim(sub, exploration.apply(value -> {
 					if (sub.isSealed()) {
 						throw new IllegalStateException(

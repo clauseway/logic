@@ -48,8 +48,8 @@ under PLAIN tabling — presence semantics, idempotent, so cycles collapse
 and the entry seals. The boundary then runs the pipeline: uncompress,
 fold once per distinct solution, emit the scalar. Terminates wherever
 plain tabling terminates, cycles included. Needs NO weighted cells; its
-build path is Aggregate-onto-Semiring plus the uncompress-and-fold
-boundary.
+build path is answer-set aggregation (§10, step 1) plus the
+uncompress-and-fold boundary.
 
 This is the engine's SET-SEMANTICS aggregate: **fold once per distinct
 SOLUTION TUPLE, never once per distinct aggregate payload.** The payload
@@ -373,7 +373,9 @@ been established by a focused literature review.
 
 ## 10. Build plan (gated, each step with receipts)
 
-1. **Aggregate onto Semiring** — answer-set aggregation (§1): plain TCLP
+1. **Answer-set aggregation** — (§1; the `Aggregate` class this step
+   was named for is not in logic, and aggregation inside a solve is
+   pldb's aggregation marker over a completed relation): plain TCLP
    + boundary uncompress-and-fold, with SOLUTION IDENTITY distinct from
    aggregate payload (the §1 receipt), named quotients, and the
    uncompression-invariant test family over the store couplings — the

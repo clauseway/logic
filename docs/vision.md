@@ -270,10 +270,11 @@ conditions (8: durable derived state, consistent reads, warm starts —
 de-risked by the epoch-factors identification, condition.md §8.7);
 external work as suspended fibers (3: cold execution, exactly-once).
 
-**Essential logic** — the Aggregate reframe (3: CORRECTNESS DEBT, NOT A
-FEATURE — today's aggregates run eagerly against worlds that keep
-changing; the fix is the boundary reframe, condition.md §8.7: a
-closedness refusal on today's Aggregate plus the solve→fold→seed idiom;
+**Essential logic** — the aggregate reframe (3: CORRECTNESS DEBT, NOT A
+FEATURE — an aggregate run eagerly reads a world that keeps
+changing; the fix is the boundary reframe, condition.md §8.7: the
+solve→fold→seed idiom, and inside a solve pldb's aggregation marker,
+which waits for the completed relation;
 recursive/monotone folds were always Weights' job; the branch-state
 residual is gated); negative
 constraints, nogood-store stage 1 (4: `x ∉ 1..3`, forbidden combinations —
@@ -298,7 +299,7 @@ adoption feature; shares reason-tracking with clause learning); release
 prep (3–4: the difference between a library and a repo).
 
 **The critical path to "you could build a real system on this"**:
-Aggregate redesign → negative constraints → or-between-constraints →
+aggregate redesign → negative constraints → or-between-constraints →
 FactSource + SQL → persistence — sound aggregates, a complete rule
 vocabulary, real data in, durable derived state out; ~28 points of the
 ~73 on the board. Everything else DEEPENS the vision rather than
@@ -352,23 +353,23 @@ and a gated tail; each step lands on a green suite:
   now wait for persistence itself.) The weight-capture wiring moved
   into the weighted-TCLP line (docs/design/weighted-tclp.md, the
   streaming-fold step) and inherits that build plan's gate — it is not
-  a wave; its ungated head, Aggregate-onto-Semiring, is Wave 1's
-  Aggregate reframe.
-- **Wave 1 — the correctness debt (~3)**: the Aggregate reframe, now
+  a wave; its ungated head, answer-set aggregation, is Wave 1's
+  aggregate reframe.
+- **Wave 1 — the correctness debt (~3)**: the aggregate reframe, now
   fully dissolved (condition.md §8.7): every fold routes to existing
   machinery — idempotent → Weights anywhere including recursion;
   non-idempotent over proofs → Weights/closed (the types already refuse
   the divergent cases); over answers → fold the finished solve's stream;
-  GROUP BY = table keys. What is BUILT: the closedness refusal on
-  today's Aggregate (any pre-existing variable → loud named error), the
-  routing docs (§8.7's worked pairs), the general watermark detector
-  (Wave 2's state-independent bodies reuse it); sugar-or-retire for the
-  Aggregate signatures is the human's call. The branch-state residual
-  stays in the gated tail.
+  GROUP BY = table keys. What is BUILT: the routing docs (§8.7's
+  worked pairs) and, in pldb, the aggregation marker in a column of a
+  literal (pldb `docs/notes/an-aggregation-is-a-marker-in-a-column.md`).
+  The `Aggregate` class is retired with its closedness refusal and the
+  watermark detector (`notes/closed-mode-removal.md`, obligation 8).
+  The branch-state residual stays in the gated tail.
 - **Wave 2 — the rule vocabulary (4+2+5+6)**: opens with the gated
   design conversation (the nogood-store pass + the naming session), then
   stage 1 (notin/exclude ships), stage 2 (nogoods ride tabling),
-  suspensions-as-conditions (reuses the watermark; closes the last
+  suspensions-as-conditions (closes the last
   refuse-loudly wall; the aggregate rider lands here), stage 3 (`DisjunctionConstraints`
   — or-without-forking, the scratch check, the agreement move).
 - **Wave 3 — real data (3+4+3)**: FactSource seam, SQL source, external
@@ -410,9 +411,7 @@ interesting rules to feed.
    suspension-creating goals like `project` (1 — parking is knowledge
    injection, the dom argument); `success`/`successIf` (1) and `failure`
    (0 — sorts first and kills doomed segments before the algebra pass
-   exists); `Aggregate` goals (1 — one folded answer state; javadoc note:
-   order prices branching, not runtime, and aggregates are expensive
-   order-1 goals). Free by derivation: everything COMPOSED of priced
+   exists). Free by derivation: everything COMPOSED of priced
    parts — the boolean gadgets (conjo/disjo) price at 4 with zero
    retrofit. Not in the sweep: tabled calls (need the Phase-1 widening),
    membero-as-data-goal (a rewrite, stretch), Matche cases (opaque by
