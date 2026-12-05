@@ -1,7 +1,6 @@
 package org.clauseway.logic.unification.terms;
 
 import java.util.concurrent.atomic.AtomicLong;
-import lombok.Getter;
 import java.util.Optional;
 
 /**
@@ -10,7 +9,6 @@ import java.util.Optional;
 
 public class LVar<T> implements Unifiable<T>, Name<T> {
 	private static final AtomicLong VARIABLE_COUNTER = new AtomicLong(0L);
-	@Getter
 	private final long birth;
 	private final String name;
 
@@ -27,11 +25,6 @@ public class LVar<T> implements Unifiable<T>, Name<T> {
 	/** A fresh variable standing for this one: its own birth, the same name when this one was given one. */
 	public LVar<T> fresh() {
 		return name == null ? new LVar<>() : new LVar<>(name);
-	}
-
-	/** The birth counter's current value: every variable created from now on satisfies {@code getBirth() >= births()}. */
-	public static long births() {
-		return VARIABLE_COUNTER.get();
 	}
 
 	public static <T> Unifiable<T> lvar() {
