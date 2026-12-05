@@ -249,8 +249,8 @@ every misfit is one of §4's carves or lives in the search plane.
 - **Carved out (§4's rulings):** Herbrand equality (the blackboard),
   soft/weighted constraints (the capability wall), coroutining
   primitives (suspensions are driver citizens).
-- **Misfit by plane:** aggregates over answer sets (seal-layer, the
-  closedness refusal), dynamic symmetry breaking and branch-and-bound
+- **Misfit by plane:** aggregates over answer sets (seal-layer: they
+  read a completed relation), dynamic symmetry breaking and branch-and-bound
   objectives (search machinery — though a posted BOUND is an ordinary
   FD atom; the objective PROCESS is search, its knowledge is
   constraints).

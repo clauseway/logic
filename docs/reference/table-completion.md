@@ -14,8 +14,8 @@ COMPLETED entry's answer count is frozen: price = exact count, the barrier
 dissolves, and the sort can hoist a finished cheap lookup ahead of
 expensive generators — the ∞→exact immovability transition
 (optimizer.md). Completion is also the gate that makes aggregate, negation
-and if-then-else over tabled goals sound (Aggregate's documented caveat:
-consumers park before the relation is exhausted), the license to reclaim
+and if-then-else over tabled goals sound (the caveat: consumers park
+before the relation is exhausted, so a count taken then is short), the license to reclaim
 dead registrations, the prerequisite of prefetch-to-price, and the
 exhaustiveness half of failure explanation (§8). Five customers, one
 mechanism.
@@ -72,8 +72,8 @@ The pattern's third shipped instance: Fiber.fork's
 countdown latch is a spawned/finished pair for TREE-shaped regions
 (children cannot leak); tabling needs tokens because its regions are
 graph-shaped — parked continuations escape through the shared table.
-The same escape is exactly why Aggregate (a REAL delimited drain: the
-sub-search fused into one fiber, fiber-end = exhaustion) is unsound over
+The same escape is exactly why a REAL delimited drain (a sub-search
+fused into one fiber, fiber-end = exhaustion) is unsound over
 tabled goals: parking leaks work out of its region, and the completion
 flag is the repair — for escaped work, region-end must be replaced by
 entry-completion.

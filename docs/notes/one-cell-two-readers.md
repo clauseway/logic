@@ -3,7 +3,9 @@
 - **status**: argued — a design conversation (November 17–22 2026).
   Partly built since, on the branch `remove-closed-mode` (November
   24–29 2026, not merged): obligation 1 is met, 2 in part, 5 is
-  replaced, and the ruling that the closed mode stays is reversed. The
+  replaced, and the ruling that the closed mode stays is reversed.
+  `Aggregate` and `Subsolve`, which the text below reads as present,
+  are no longer in logic (`closed-mode-removal.md`, obligation 8). The
   text below the obligations is left as written on November 22 2026
 - **evidence held**: derivation, plus a reading of `solving/`
   (`Condition`, `Residues`, `JoinMap`, `Answer`), `tabling/` (`Tabling`,

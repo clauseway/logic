@@ -85,8 +85,6 @@ The combination is the point — these rarely live in one system:
   Prolog-order traces, fork/join via `on(ForkJoinScheduler::new)`. Schedulers
   are drivers over one step interpreter; swapping them never changes the
   answer set, only the order.
-- **Aggregation** — `findall`, `count`, `sum`, `max`, `min` reflect a
-  sub-search into a value, folding through law-checked monoid witnesses.
 - **A real debugger** — a Prolog box-model tracer (`Call`/`Exit`/`Redo`/`Fail`)
   with arguments rendered against the live state, and spypoints.
 
@@ -96,7 +94,7 @@ The engine's core claims are algebraic, and the code enforces them mechanically:
 
 - Knowledge carriers (FD domains, nogood records, tabled answer sets) are
   declared **lattice instances**; goal pricing runs through a law-checked
-  **semiring**; aggregation folds through **monoid witnesses**. The sibling
+  **semiring**. The sibling
   `functional` library ships the interfaces and the law kits.
 - The most legible instance: tabling's answer cell is a **constraint ring**
   (`Residues`/`Condition` — the c-table algebra). Its laws ARE the
@@ -315,11 +313,13 @@ re-planned against live bindings, a `dom`-post over an already-disjoint domain
 prices to zero (killing its branch before it spawns), and completed tabled
 calls price at their exact answer count.
 
-### Aggregation and projection
+### Projection
+
+Aggregation over the rows of a relation lives in `pldb`, as a marker in
+a column of a literal; `logic` alone folds over a finished solve's
+stream in Java.
 
 ```java
-Aggregate.count(x -> Logic.membero(x, lval(LList.ofAll(1, 2, 3))), n);   // n = 3
-
 // suspend until x is ground, then compute with the actual value
 Projection.project(x, v -> y.unifies(v * 2));
 ```

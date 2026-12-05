@@ -66,7 +66,7 @@ rating pass can stop at any section boundary and still be useful.
 - [x] **normalize(focus, ·)** — the focused trigger: re-establish normal form from the arrived atoms, under the ONE LAW `normalize(T, F, P) ≡ normalize(T, T.atoms(), P)` whenever the focus contains the true change — skipping only what the focus cannot have touched is licensed, doing more is always sound. Retires *normalize (store)*, the wholesale trigger. *(constraint-kernel §3)*
 - [x] **Verifier** — the marker of a trial-based family: its crossed-off reading is package equality, so it presupposes a base where every value family finished reacting — honored structurally by folding marked families LAST; the trial base is `Propagation.scratch`. *(constraint-kernel §3)*
 - [x] **Revision** — a store's answer: unchanged / fail / updated(own factor + consequences: inferred prefixes, runs). *(constraint-kernel)*
-- [?] **custody** — a store understands only its own state; the driver combines verdicts it does not inspect. *(constraint-kernel)*
+- [x] **custody** — a store understands only its own state; the driver combines verdicts it does not inspect. *(constraint-kernel)*
 - [x] **factor** — one store's slice of the package's knowledge product; since the migration, the slice's KNOWLEDGE is its theory and the factor is its interpreter. *(constraint-kernel)*
 - [x] **Theory** — a factor's knowledge as syntax: a family-homogeneous atom set in normal form (slot-mates combined, dominated atoms deleted); meet = index merge, leq = covering, split = the name cut, rename = the crossing. What crosses, what keys, what Residues carries. *(constraint-kernel §3)*
 - [x] **Atom** — one constraint item, the unit theory: family (nominal `getFactorClass` + constructive `empty`), name, watched surface, rename. Capabilities declared, never assumed: Semilattice combining, Doomed, sharp leq. *(constraint-kernel §3)*
@@ -91,8 +91,8 @@ rating pass can stop at any section boundary and still be useful.
 - [x] **PartialOrder / leq** — the entailment order alone: a ⊑ b = "a knows at least as much"; the direction commitment a bare Semilattice withholds. *(functional algebra)*
 - [x] **meet / join** — narrow by conjunction / widen by union; every store accumulates by meet; join is the second face, exposed as a projection when needed. *(lattice.md)*
 - [x] **Domain\<L\>** — what a LatticeStore requires of a per-name value: meet, order, membership, collapse-to-point, stabilization — the admission test as a capability record. *(lattice/)*
-- [?] **the key form** — `theory.split(vars)._1.rename(canonical)`: the covered half of the name cut in canonical names, structurally comparable across packages. Retires *Absorbable* and *Projectable* (arrival = the absorb door; departure = Theory's own split/rename — every resident family crosses). *(constraint-kernel §3)*
-- [~] **Renaming** — one final class: a seed map `Unknown → Term` plus an optional mint-on-miss; `apply` is one walkAll under the seed. Factories: `of` (seed only, misses pass through), `minting` (fresh name per miss — the existential), `restating` (Hole-keyed targets). Callers build the seed; Residues' resolution is the main one. *(constraints/store)*
+- [x] **the key form** — `theory.split(vars)._1.rename(canonical)`: the covered half of the name cut in canonical names, structurally comparable across packages. Retires *Absorbable* and *Projectable* (arrival = the absorb door; departure = Theory's own split/rename — every resident family crosses). *(constraint-kernel §3)*
+- [x] **Renaming** — one final class: a seed map `Unknown → Term` plus an optional mint-on-miss; `apply` is one walkAll under the seed. Factories: `of` (seed only, misses pass through), `minting` (fresh name per miss — the existential), `restating` (Hole-keyed targets). Callers build the seed; Residues' resolution is the main one. *(constraints/store)*
 - [~] **Semiring** — (⊕ merge alternatives, ⊗ chain steps, 0, 1); distributivity is the rearrangement license — the law that makes per-arrival delivery inside a fixpoint equal final-value delivery. *(functional algebra)*
 - [x] **IdempotentSemiring** — a⊕a=a: dedup is lawful, at-least-once delivery safe. *(functional algebra)*
 - [x] **BoundedSemiring** — 1⊕a=1 (top absorbs) hence a\*=1: cyclic streaming terminates. *(functional algebra)*
@@ -116,8 +116,8 @@ rating pass can stop at any section boundary and still be useful.
 - [x] **∞→exact transition** — an incomplete entry prices MAX; a completed one prices its exact count. *(Tabling.tabledOrder)*
 - [x] **InBody / inside vs outside reader** — inside a tabled body = fixpoint fuel, streams every ascent; outside = receives only final facts. *(condition.md §6)*
 - [x] **finality** — the delivery theorem: a value at ⊕'s top (1⊕a=1) is final on arrival and streams; anything below waits for the seal. Tabling runs this one way, so the modes need no names: retires *streaming* (as a mode), *TablingMode*, *Streaming (plain / weighted)*, *Closed / star tabling* (the closed mode is removed; `shelved/star-tabling.md` is its record) and *fold schedule* (one schedule is left). *(condition.md §6, closed-mode-removal note)*
-- [~] **existential witness** — a body-local variable riding an answer's residues whole; minted fresh per consumption. *(tabled-constraints §6)*
-- [~] **master-from-key** — the body runs from the key's region (caller stores stripped, key residues restated), so the cache holds exactly what the key names. *(tabled-constraints §5.3)*
+- [x] **existential witness** — a body-local variable riding an answer's residues whole; minted fresh per consumption. *(tabled-constraints §6)*
+- [x] **master-from-key** — the body runs from the key's region (caller stores stripped, key residues restated), so the cache holds exactly what the key names. *(tabled-constraints §5.3)*
 - [x] **replay = rename ∘ absorb** — a cached answer is ∀-quantified over its holes; every consumption instantiates a fresh copy; alias-replay was the variable-capture bug. *(tabled-constraints §5.1)*
 
 ## 6. The constraint ring (the July–August unification)
@@ -127,43 +127,43 @@ rating pass can stop at any section boundary and still be useful.
 - [x] **conjunct** — one Residues value inside a Condition; one derivation's region. *(condition.md)*
 - [x] **Condition** — a term's proven space: pieces of (region, value) in one normal form — a narrower piece carries its own value ⊕ every wider piece's, and drops when the wider pieces already give it; ⊕ = piece union, ⊗ = cross-meet with the values multiplied, 1 = TRUE at the best value (ground), bounded. Over presence alone the normal form is absorption. Retires *WeightedCondition\<W\>*. *(condition.md §4)*
 - [x] **piece** — one (region, value) pair inside a Condition — one derivation's region with the Measures it holds at. *(condition.md §4)*
-- [~] **absorption normal form** — a ∨ (a∧b) = a: dominated conjuncts drop, dominating newcomers evict; subsumption dedup IS this law. *(condition.md §4)*
-- [~] **the crossings** — project (call side) / normalize (answer side) / restate (imposition under a renaming): how a conjunct enters and leaves packages; owned by Residues. *(condition.md §3)*
-- [?] **the healed seam** — a ground arrival absorbs every conditional version of its term (1 ⊕ C = 1). *(condition.md §7)*
-- [~] **homes / crossings / admissions** — the orientation: one object (a region), several homes, lossless moves between them, a growing guest list of factor kinds. *(condition.md §0)*
-- [?] **c-tables / PosBool** ⋯import — the literature name for conditional answers and their boolean-condition semiring. *(condition.md §2)*
+- [x] **absorption normal form** — a ∨ (a∧b) = a: dominated conjuncts drop, dominating newcomers evict; subsumption dedup IS this law. *(condition.md §4)*
+- [x] **the crossings** — project (call side) / normalize (answer side) / restate (imposition under a renaming): how a conjunct enters and leaves packages; owned by Residues. *(condition.md §3)*
+- [x] **the healed seam** — a ground arrival absorbs every conditional version of its term (1 ⊕ C = 1). *(condition.md §7)*
+- [x] **homes / crossings / admissions** — the orientation: one object (a region), several homes, lossless moves between them, a growing guest list of factor kinds. *(condition.md §0)*
+- [x] **c-tables / PosBool** ⋯import — the literature name for conditional answers and their boolean-condition semiring. *(condition.md §2)*
 - [?] **two-level laws** — monoid laws on Residues, ring laws on Condition on top; a raw conjunct cannot carry ⊕. *(condition.md §4)*
 
 ## 7. Weights
 
 - [x] **factor(w)** — a measure's goal: multiply a weight into the derivation's running value for that measure; inert when the query computes no value for it. Retires *factor(ring, w)*. *(solving/Measure)*
 - [x] **measure / Measures** — a measure is the named key of one value a query computes, with its bounded ring; Measures is the bundle of one value per measure riding the package, combining itself measure by measure; asked for by `Query.weighted`, read by `Row.value`. Retires *SemiringStore* and *solveBounded / solveClosed*. *(solving/Measure, solving/Measures)*
-- [~] **proofs vs answers fork** — non-idempotent folds (count, sum) mean two different numbers: over derivations (rings) or over the deduped answer set (boundary folds); idempotent folds don't care. *(condition.md §8.7)*
+- [x] **proofs vs answers fork** — non-idempotent folds (count, sum) mean two different numbers: over derivations (rings) or over the deduped answer set (boundary folds); idempotent folds don't care. *(condition.md §8.7)*
 - [x] **boundary idiom / solve→fold→seed** — aggregate over a FINISHED solve's stream in the host language, seed the next solve with the result as a fact table; strata as explicit solves. *(condition.md §8.7)*
 - [x] **closedness refusal** — today's Aggregate must refuse any sub-goal capturing a pre-existing variable; the correctness fix that survived four deflations. *(condition.md §8.7)*
-- [~] **birth watermark** — record the variable counter at a boundary; anything older, undeclared and unground that leaked into a sub-result refuses loudly, named. *(condition.md §8.7)*
-- [~] **GROUP BY is table keys** — a weighted tabled call keyed on the group vars IS the grouped fold. *(condition.md §8.7)*
+- [x] **birth watermark** — record the variable counter at a boundary; anything older, undeclared and unground that leaked into a sub-result refuses loudly, named. *(condition.md §8.7)*
+- [x] **GROUP BY is table keys** — a weighted tabled call keyed on the group vars IS the grouped fold. *(condition.md §8.7)*
 
 ## 8. Research vocabulary (condition.md §8, nogood-store, domain-layer — the newest layer)
 
 - [x] **two evaluators / eager and lazy rail** — the kernel evaluates conditions by propagation (prunes now); the weight path carries them inertly (collects, pays at finality); one ring, two residences. *(condition.md §8.3)*
 - [~] **imposition spectrum** — fork ⟷ resident data (disjunctive store) ⟷ carried value: three homes for a constraint, chosen by price. *(condition.md §8.3)*
-- [~] **plan space** — the imposition choice belongs to the optimizer: licensed by confluence + the two-evaluators identity, guarded by ∞→exact and zombie labelling. *(condition.md §8.3)*
+- [x] **plan space** — the imposition choice belongs to the optimizer: licensed by confluence + the two-evaluators identity, guarded by ∞→exact and zombie labelling. *(condition.md §8.3)*
 - [~] **toll gate** — a lifted goal crosses the tabling barrier as DATA through the crossings (into the key or caller-private); filters migrate cleanly, binders widen keys soundly-but-priced. *(condition.md §8.3)*
 - [~] **the Projectable equivalence** — resident-in-a-store and riding-as-a-value are one object: the crossings are lossless conversion operators (no retraction; relocate the imposition point instead). *(condition.md §8.3)*
 - [x] **nogood** ⋯import — the record: "NOT all these literals simultaneously" (CP-SAT: Stallman & Sussman's dependency-directed record, generalized); Neq's record shape, store-wide. Retires *note / escape / four moves*. *(nogood-store §1)*
 - [x] **Posting (resolve | activate | absorb)** — knowledge injection as a Goal, constructed only by Propagation's doors: apply imposes through the chokepoint, order exactly 1 (a count — refutation never prices; the verdict has its own seat), closed under ∧. A Goal can do anything to a Knowledge; a Posting only posts. Retires *Statement* and *Literal* as type names; "literal" survives as the role word. *(nogood-store §2, constraint-kernel §2)*
 - [x] **NogoodConstraints** — the store: nogoods held conjunctively, union meet, normalize = re-verification against the settled state. Retires *NoteStore\<V\>* (the cargo-typed kernel this design superseded); *polarity* retired with it — the store is negative-only, composition replaces polarity mixing. *(nogood-store §§1,6)*
-- [~] **scratch-copy check (excursion)** — impose a nogood's literals sequentially on a scratch package and read each three ways: fails = refuted/discard, unchanged = entailed/crossed off, new knowledge = still owed. *(nogood-store §§1,3)*
+- [x] **scratch-copy check (excursion)** — impose a nogood's literals sequentially on a scratch package and read each three ways: fails = refuted/discard, unchanged = entailed/crossed off, new knowledge = still owed. *(nogood-store §§1,3)*
 - [~] **agreement move (lift)** — what ALL surviving alternatives agree on holds now; needs an opt-in join; hull joins sound; the deduction forking can never make. The disjunction store's future lift (union-entailment's dual). *(nogood-store §6)*
 - [x] **Name** — the one identity type (ratified Aug 2026, retiring the *Unknown* placeholder): an identity that stands for a value without being one; `LVar` is a name in state position (epistemic, undetermined), `Hole`/*Any* a name in answer position (ontic — certified unconstrained, denotes every value). *(unknown-name-type note)*
 - [~] **unit propagation** ⋯import — a disjunction with every alternative refuted but one imposes that one: choice decided by elimination, cascading through revise; zero survivors fails the branch (DPLL's core rule, 1962; two watched literals its efficient form, Chaff 2001). *(disjunction-store-pays-in-products note)*
 - [~] **co-store** — the negative-box configuration (Neq generalized: forbid boxes instead of points); filled by NogoodConstraints composition per the human's stipulation — no negative sibling store gets built. *(nogood-store / lattice-store §4)*
 - [~] **Neq = ¬Condition** — a record set is a negated DNF (records are clauses); FD+Neq are the finite–cofinite complement-closed pair. *(condition.md §8.5)*
 - [~] **constructive negation** ⋯import — negation computed as the complement of a SEALED answer region, delivered as constraints; "negation is the ultimate outside reader". *(condition.md §8.5)*
-- [ ] **complement** — everything a region leaves out: "A minus B" is A met with the complement of B. The finite-domain store subtracts on its own (`Domain.difference`); in general a region's complement is written as a nogood record over it. Declared per atom family, never assumed. *(one-cell-two-readers note; lattice-three-way note)*
+- [x] **complement** — everything a region leaves out: "A minus B" is A met with the complement of B. The finite-domain store subtracts on its own (`Domain.difference`); in general a region's complement is written as a nogood record over it. Declared per atom family, never assumed. *(one-cell-two-readers note; lattice-three-way note)*
 - [~] **clause learning / tabling the failures** ⋯import — a learned nogood is "⊥ GIVEN R"; ¬R is a co-store clause; nogoods are born at 1 and stream; the fair scheduler prunes the frontier instead of backjumping. *(condition.md §8.6)*
-- [?] **annotation seam** — PARKED: explanations, source attribution and provenance as one ring threaded through the kernel's meets; three customers, first payer builds it. *(condition.md §8.6)*
+- [x] **annotation seam** — PARKED: explanations, source attribution and provenance as one ring threaded through the kernel's meets; three customers, first payer builds it. *(condition.md §8.6)*
 - [x] **suspensions cross as schemas** — RULED (Aug 2026): suspensions never become store or theory citizens (agenda-fixpoint safety); what crosses is a named positional description — (name, watched actuals), predicate and body excluded — re-parking through the driver's own door in the consumer's scope. Retires *suspensions as factors*. *(suspensions-cross-as-schemas note, #136)*
 - [x] **(actuals, template)** — the assembler's call-value = the suspension transcription: arguments as terms + a body-maker whose closure is excluded from identity. *(assembler / §8.1)*
 - [~] **two rings, one value shape** — "what I've PROVEN" (bounded answer ring) vs "what to RUN" (closed program ring; star = defineRecursive = minting the name); solve-to-seal connects them. *(condition.md §8.1)*

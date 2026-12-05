@@ -654,7 +654,7 @@ self-correcting work publishes provisional values and improves them
 monotonically. We run the safe-read half everywhere and none of the
 self-correcting half — an answer emitted is final, an incomplete table is a
 barrier. Failure modes, exactly four: non-monotone reads of provisional
-data (negation, count-before-complete — Aggregate's caveat); premature
+data (negation, count-before-complete); premature
 commitment (Dijkstra's label-setting is legal only under superiority —
 Sobrinho's `a ⊕ (a⊗b) = a`; one negative edge and it silently lies while
 label-correcting still converges); deletion (monotone systems can't take
